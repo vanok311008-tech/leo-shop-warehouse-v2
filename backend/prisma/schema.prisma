@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  admin
+  storekeeper
+  partner
+}
+
+enum Badge {
+  none
+  hit
+  sale
+  new
+}
+
+enum InvoiceType {
+  incoming
+  outgoing
+}
+
+enum InvoiceStatus {
+  new
+  processing
+  shipped
+  completed
+  cancelled
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(partner)
+  companyName  String?
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  invoices     Invoice[]
+}
+
+model Category {
+  id       String    @id
+  name     String
+  products Product[]
+}
+
+model Product {
+  id           Int            @id @default(autoincrement())
+  sku          String         @unique
+  barcode      String         @unique
+  name         String
+  categoryId   String
+  category     Category       @relation(fields: [categoryId], references: [id])
+  badge        Badge          @default(none)
+  price        Float
+  oldPrice     Float?
+  stock        Int            @default(0)
+  images       ProductImage[]
+  invoiceItems InvoiceItem[]
+  createdAt    DateTime       @default(now())
+}
+
+model ProductImage {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  isMain    Boolean @default(false)
+}
+
+model Invoice {
+  id           String        @id
+  type         InvoiceType
+  status       InvoiceStatus @default(new)
+  counterparty String
+  userId       Int?
+  user         User?         @relation(fields: [userId], references: [id])
+  total        Float
+  items        InvoiceItem[]
+  createdAt    DateTime      @default(now())
+}
+
+model InvoiceItem {
+  id        Int     @id @default(autoincrement())
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+  qty       Int
+  price     Float
+}
+
+model SystemMessage {
+  id        Int      @id @default(autoincrement())
+  fromName  String
+  toRole    Role     @default(storekeeper)
+  text      String
+  createdAt DateTime @default(now())
+}
