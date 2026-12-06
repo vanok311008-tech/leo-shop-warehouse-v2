@@ -6,3 +6,11 @@ backend/uploads/*
 !backend/uploads/.gitkeep
 backend/backups/*
 !backend/backups/.gitkeep
+.agents/
+.claude/
+.cursor/
+.devin/
+backend/.agents/
+backend/.claude/
+backend/.cursor/
+backend/.devin/
