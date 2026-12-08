@@ -100,7 +100,6 @@ async function deleteUnwantedProducts(conn, allowedSkus) {
   const ids = extraRows.map((r) => r.id);
   const idPlaceholders = ids.map(() => '?').join(', ');
 
-  // Видаляємо пов'язані позиції накладних, якщо вони є, щоб уникнути помилки зовнішнього ключа
   const [invItemTables] = await conn.execute(
     "SELECT TABLE_NAME FROM information_schema.tables WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) IN ('invoiceitem', 'invoice_items', 'invoiceitems')"
   );
@@ -112,7 +111,6 @@ async function deleteUnwantedProducts(conn, allowedSkus) {
     }
   }
 
-  // Видаляємо пов'язані фото, якщо не спрацював CASCADE
   const [imgTables] = await conn.execute(
     "SELECT TABLE_NAME FROM information_schema.tables WHERE TABLE_SCHEMA = DATABASE() AND LOWER(TABLE_NAME) IN ('productimage', 'product_images', 'productimages')"
   );
@@ -151,6 +149,9 @@ async function run() {
     ['lighting', 'Освітлення та студійне світло'],
     ['toys', 'Дитячі товари та іграшки'],
     ['kitchen', 'Техніка та посуд для кухні'],
+    ['appliances', 'Побутова техніка'],
+    ['garden', 'Дім і сад'],
+    ['holiday', 'Новорічні та святкові товари'],
     ['office', 'Офіс та зберігання'],
     ['beauty', 'Краса та догляд'],
     ['accessories', 'Аксесуари та гаджети'],
@@ -164,9 +165,22 @@ async function run() {
     );
   }
 
+  // Прибираємо категорію "Товари для автономності" та переводимо товари з неї, якщо такі є
+  const [blackoutCats] = await conn.execute(
+    "SELECT id FROM categories WHERE LOWER(name) LIKE '%автономност%' OR LOWER(id) = 'blackout'"
+  );
+  for (const bc of blackoutCats) {
+    if (colCat) {
+      await conn.execute(`UPDATE products SET ${colCat} = ? WHERE ${colCat} = ?`, ['accessories', bc.id]);
+    }
+    await conn.execute('DELETE FROM categories WHERE id = ?', [bc.id]);
+    console.log(`[DEL] Видалено категорію: ${bc.id}`);
+  }
+
   const hityFiles = getFolderFiles('hity');
   const rozprodazhFiles = getFolderFiles('rozprodazh');
   const novynkyFiles = getFolderFiles('novynky');
+  const dodatkoviFiles = getFolderFiles('dodatkovi');
 
   const catalogItems = [
     // ХІТИ ПРОДАЖУ (badge: 'hit')
@@ -339,6 +353,78 @@ async function run() {
       stock: 11,
       images: copyImagesForSku('novynky', '2017412', matchByPrefixes(novynkyFiles, ['friture', 'frytyurnytsya'])),
     },
+
+    // ДОДАТКОВІ ТОВАРИ: ДІМ І САД (без ярликів)
+    {
+      sku: 'MA-187',
+      barcode: '4820000001877',
+      name: 'Скоби для садового підв’язувального степлера 1000 шт.',
+      categoryId: 'garden',
+      badge: null,
+      price: 170,
+      oldPrice: null,
+      stock: 50,
+      images: copyImagesForSku('dodatkovi', 'MA-187', matchByPrefixes(dodatkoviFiles, ['skoby', 'skobi', 'stepler'])),
+    },
+    {
+      sku: 'AZ-976',
+      barcode: '4820000009767',
+      name: 'Садовий ліхтар 1 шт. на сонячній батареї "Світлячок" 70 см',
+      categoryId: 'garden',
+      badge: null,
+      price: 192,
+      oldPrice: null,
+      stock: 32,
+      images: copyImagesForSku('dodatkovi', 'AZ-976', matchByPrefixes(dodatkoviFiles, ['lihtar', 'svitlyachok', 'solar'])),
+    },
+
+    // ДОДАТКОВІ ТОВАРИ: НОВОРІЧНІ ТА СВЯТКОВІ ТОВАРИ (без ярликів)
+    {
+      sku: '1212101',
+      barcode: '4820001212101',
+      name: 'Гірлянда USB світлодіодна для дому Роса Теплий білий 10 м',
+      categoryId: 'holiday',
+      badge: null,
+      price: 120,
+      oldPrice: null,
+      stock: 40,
+      images: copyImagesForSku('dodatkovi', '1212101', matchByPrefixes(dodatkoviFiles, 'girlyanda', 'girlyanda 30')),
+    },
+    {
+      sku: '2017645',
+      barcode: '4820002017645',
+      name: 'Гірлянда 30 LED 3 м на мідному дроті «Крапля роси»',
+      categoryId: 'holiday',
+      badge: null,
+      price: 144,
+      oldPrice: null,
+      stock: 35,
+      images: copyImagesForSku('dodatkovi', '2017645', matchByPrefixes(dodatkoviFiles, ['girlyanda 30', 'kraplya'])),
+    },
+
+    // ДОДАТКОВІ ТОВАРИ: ПОБУТОВА ТЕХНІКА (без ярликів)
+    {
+      sku: 'G1999',
+      barcode: '4820000001990',
+      name: 'Компактна Дорожня Міні Праска + Машинка Для Стрижки Котишків',
+      categoryId: 'appliances',
+      badge: null,
+      price: 323,
+      oldPrice: null,
+      stock: 20,
+      images: copyImagesForSku('dodatkovi', 'G1999', matchByPrefixes(dodatkoviFiles, ['praska', 'minipraska', 'utyug'])),
+    },
+    {
+      sku: 'pr65638446',
+      barcode: '4820006563846',
+      name: 'Відпарювач для одягу DOMOTEC MS-5360 / Ручний вертикальний',
+      categoryId: 'appliances',
+      badge: null,
+      price: 413,
+      oldPrice: null,
+      stock: 18,
+      images: copyImagesForSku('dodatkovi', 'pr65638446', matchByPrefixes(dodatkoviFiles, ['vidparyuvach', 'otparivatel', 'domotec'])),
+    },
   ];
 
   await deleteUnwantedProducts(conn, catalogItems.map((i) => i.sku));
@@ -352,8 +438,8 @@ async function run() {
     };
     if (colBarcode) fieldMap[colBarcode] = item.barcode;
     if (colCat) fieldMap[colCat] = item.categoryId;
-    if (colBadge) fieldMap[colBadge] = item.badge;
-    if (colOldPrice) fieldMap[colOldPrice] = item.oldPrice;
+    if (colBadge) fieldMap[colBadge] = item.badge ?? null;
+    if (colOldPrice) fieldMap[colOldPrice] = item.oldPrice ?? null;
 
     let productId;
     const [rows] = await conn.execute('SELECT id FROM products WHERE sku = ?', [item.sku]);
@@ -377,7 +463,8 @@ async function run() {
 
     await syncProductImages(conn, productId, item.images);
 
-    console.log(`[OK] ${item.badge.toUpperCase()} | ${item.sku} | ${item.name} -> фото: ${item.images.length}`);
+    const badgeLabel = item.badge ? item.badge.toUpperCase() : 'PLAIN';
+    console.log(`[OK] ${badgeLabel} | ${item.sku} | ${item.name} -> фото: ${item.images.length}`);
   }
 
   await conn.end();
