@@ -17,8 +17,31 @@ const JWT_SECRET = process.env.JWT_SECRET || 'leo_shop_warehouse_secret_2026';
 
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
 const BACKUP_DIR = path.join(__dirname, 'backups');
+const CONFIG_FILE = path.join(__dirname, 'warehouse-config.json');
+
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 fs.mkdirSync(BACKUP_DIR, { recursive: true });
+
+let warehouseConfig = {
+  lowStockThreshold: 10,
+};
+
+if (fs.existsSync(CONFIG_FILE)) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+    if (Number.isInteger(Number(parsed.lowStockThreshold)) && Number(parsed.lowStockThreshold) >= 0) {
+      warehouseConfig.lowStockThreshold = Number(parsed.lowStockThreshold);
+    }
+  } catch {
+    // keep default config
+  }
+} else {
+  fs.writeFileSync(CONFIG_FILE, JSON.stringify(warehouseConfig, null, 2));
+}
+
+function saveWarehouseConfig() {
+  fs.writeFileSync(CONFIG_FILE, JSON.stringify(warehouseConfig, null, 2));
+}
 
 let dbConfig = {
   host: process.env.DB_HOST || 'localhost',
@@ -239,6 +262,10 @@ app.post('/api/auth/login', async (c) => {
   });
 });
 
+app.get('/api/config', async (c) => {
+  return c.json({ lowStockThreshold: warehouseConfig.lowStockThreshold });
+});
+
 app.get('/api/categories', async (c) => {
   const [rows] = await pool.query('SELECT * FROM categories ORDER BY name ASC');
   return c.json(rows);
@@ -368,12 +395,29 @@ app.post('/api/products/:id/images', requireAuth, requireRole('storekeeper', 'ad
 });
 
 app.get('/api/invoices', async (c) => {
-  const [invoices] = await pool.query('SELECT * FROM invoices ORDER BY created_at DESC');
+  const typeFilter = String(c.req.query('type') || '').trim();
+  const q = String(c.req.query('q') || '').trim().toLowerCase();
+
+  let sql = 'SELECT * FROM invoices WHERE 1=1';
+  const params = [];
+
+  if (typeFilter === 'incoming' || typeFilter === 'outgoing') {
+    sql += ' AND type = ?';
+    params.push(typeFilter);
+  }
+  if (q) {
+    sql += ' AND (LOWER(id) LIKE ? OR LOWER(counterparty) LIKE ?)';
+    const like = `%${q}%`;
+    params.push(like, like);
+  }
+  sql += ' ORDER BY created_at DESC';
+
+  const [invoices] = await pool.query(sql, params);
   if (!invoices.length) return c.json([]);
 
   const ids = invoices.map((i) => i.id);
   const [items] = await pool.query(
-    `SELECT ii.*, p.name AS product_name, p.sku
+    `SELECT ii.*, p.name AS product_name, p.sku, p.barcode
      FROM invoice_items ii
      JOIN products p ON p.id = ii.product_id
      WHERE ii.invoice_id IN (${ids.map(() => '?').join(',')})`,
@@ -387,6 +431,7 @@ app.get('/api/invoices', async (c) => {
       productId: it.product_id,
       productName: it.product_name,
       sku: it.sku,
+      barcode: it.barcode,
       qty: it.qty,
       price: Number(it.price),
     });
@@ -489,8 +534,20 @@ app.get('/api/admin/system', requireAuth, requireRole('admin'), async (c) => {
     loadAvg: os.loadavg(),
     memoryUsedMB: Math.round((totalMem - freeMem) / 1024 / 1024),
     memoryTotalMB: Math.round(totalMem / 1024 / 1024),
+    lowStockThreshold: warehouseConfig.lowStockThreshold,
     dbConfig: { ...dbConfig, password: dbConfig.password ? '***' : '(empty)' },
   });
+});
+
+app.patch('/api/admin/warehouse-config', requireAuth, requireRole('admin'), async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const threshold = Number(body.lowStockThreshold);
+  if (!Number.isInteger(threshold) || threshold < 0) {
+    return c.json({ error: 'lowStockThreshold must be a non-negative integer' }, 400);
+  }
+  warehouseConfig.lowStockThreshold = threshold;
+  saveWarehouseConfig();
+  return c.json({ lowStockThreshold: warehouseConfig.lowStockThreshold });
 });
 
 app.patch('/api/admin/db-config', requireAuth, requireRole('admin'), async (c) => {
@@ -546,6 +603,22 @@ app.post('/api/admin/backups', requireAuth, requireRole('admin'), async (c) => {
 app.get('/api/admin/backups', requireAuth, requireRole('admin'), async (c) => {
   const files = fs.readdirSync(BACKUP_DIR).filter((f) => f.endsWith('.json')).sort().reverse();
   return c.json(files.map((fileName) => ({ fileName })));
+});
+
+app.get('/api/admin/backups/:fileName', requireAuth, requireRole('admin'), async (c) => {
+  const safeName = path.basename(c.req.param('fileName') || '');
+  const fullPath = path.join(BACKUP_DIR, safeName);
+  if (!safeName.endsWith('.json') || !fs.existsSync(fullPath)) {
+    return c.json({ error: 'Backup file not found' }, 404);
+  }
+  const content = fs.readFileSync(fullPath, 'utf8');
+  return new Response(content, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${safeName}"`,
+    },
+  });
 });
 
 initDatabase()

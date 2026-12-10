@@ -16,6 +16,10 @@ const loginForm = reactive({
 });
 const loginError = ref('');
 
+// Warehouse config state
+const lowStockThreshold = ref(10);
+const thresholdInput = ref(10);
+
 // Catalog & Cart state
 const categories = ref([]);
 const products = ref([]);
@@ -28,6 +32,10 @@ const guestName = ref('');
 
 // Invoices & Admin state
 const invoices = ref([]);
+const invoiceTypeFilter = ref('');
+const invoiceSearchQuery = ref('');
+const selectedInvoice = ref(null);
+
 const systemStats = ref(null);
 const usersList = ref([]);
 const messages = ref([]);
@@ -74,8 +82,21 @@ const roleLabel = computed(() => {
   return map[currentUser.value.role] || currentUser.value.role;
 });
 
+const lowStockProducts = computed(() =>
+  products.value.filter((p) => Number(p.stock) <= Number(lowStockThreshold.value))
+);
+
 function authHeaders() {
   return token.value ? { Authorization: `Bearer ${token.value}` } : {};
+}
+
+async function fetchConfig() {
+  const res = await fetch(`${API}/config`);
+  if (res.ok) {
+    const data = await res.json();
+    lowStockThreshold.value = Number(data.lowStockThreshold ?? 10);
+    thresholdInput.value = lowStockThreshold.value;
+  }
 }
 
 async function handleLogin() {
@@ -122,6 +143,7 @@ function logoutToGate() {
   localStorage.removeItem('leo_user');
   entered.value = false;
   cart.value = [];
+  selectedInvoice.value = null;
 }
 
 function fillPreset(email) {
@@ -149,8 +171,16 @@ async function fetchProducts() {
 }
 
 async function fetchInvoices() {
-  const res = await fetch(`${API}/invoices`);
+  const params = new URLSearchParams();
+  if (invoiceTypeFilter.value) params.set('type', invoiceTypeFilter.value);
+  if (invoiceSearchQuery.value.trim()) params.set('q', invoiceSearchQuery.value.trim());
+
+  const res = await fetch(`${API}/invoices?${params.toString()}`);
   invoices.value = await res.json();
+  if (selectedInvoice.value) {
+    const updated = invoices.value.find((i) => i.id === selectedInvoice.value.id);
+    if (updated) selectedInvoice.value = updated;
+  }
 }
 
 async function fetchRoleData() {
@@ -171,7 +201,7 @@ async function fetchRoleData() {
 }
 
 async function loadAllData() {
-  await Promise.all([fetchCategories(), fetchProducts(), fetchInvoices()]);
+  await Promise.all([fetchConfig(), fetchCategories(), fetchProducts(), fetchInvoices()]);
   await fetchRoleData();
 }
 
@@ -306,6 +336,22 @@ async function updateInvoiceStatus(id, status) {
   notify(`Статус накладної ${id} змінено на ${status}`);
 }
 
+async function saveLowStockThreshold() {
+  const res = await fetch(`${API}/admin/warehouse-config`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ lowStockThreshold: Number(thresholdInput.value) }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    notify(data.error || 'Помилка збереження порогу');
+    return;
+  }
+  lowStockThreshold.value = Number(data.lowStockThreshold);
+  await fetchRoleData();
+  notify(`Поріг низьких залишків оновлено: ${lowStockThreshold.value} шт.`);
+}
+
 async function sendAdminMessage() {
   if (!adminMsgText.value.trim()) return;
   await fetch(`${API}/messages`, {
@@ -329,8 +375,33 @@ async function createBackup() {
   }
 }
 
+async function downloadBackup(fileName) {
+  const res = await fetch(`${API}/admin/backups/${encodeURIComponent(fileName)}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    notify('Не вдалося завантажити бекап');
+    return;
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 function badgeLabel(badge) {
   return { hit: 'Хіт продажів', sale: 'Акція', new: 'Новинка' }[badge] || '';
+}
+
+function stockClass(stock) {
+  if (stock <= 0) return 'out';
+  if (stock <= lowStockThreshold.value) return 'low';
+  return 'in';
 }
 
 onMounted(() => {
@@ -479,6 +550,16 @@ onMounted(() => {
         {{ messages[0].text }}
       </div>
 
+      <!-- Low stock alert for staff -->
+      <div
+        v-if="currentUser && ['storekeeper', 'admin'].includes(currentUser.role) && lowStockProducts.length"
+        class="panel"
+        style="padding: 12px 16px; background: #fff4f4; border-color: #f5b7b1;"
+      >
+        <strong>Критичні залишки (≤ {{ lowStockThreshold }} шт.):</strong>
+        {{ lowStockProducts.map((p) => `${p.name} (${p.stock} шт.)`).join(', ') }}
+      </div>
+
       <!-- TAB 1: CATALOG -->
       <div v-if="activeTab === 'catalog'" class="catalog-layout">
         <aside class="sidebar">
@@ -590,7 +671,7 @@ onMounted(() => {
 
                 <div
                   class="product-card__stock"
-                  :class="prod.stock > 10 ? 'in' : prod.stock > 0 ? 'low' : 'out'"
+                  :class="stockClass(prod.stock)"
                 >
                   {{ prod.stock > 0 ? `В наявності на складі: ${prod.stock} шт.` : 'Немає в наявності' }}
                 </div>
@@ -679,6 +760,21 @@ onMounted(() => {
           <button class="btn btn--outline btn--sm" @click="fetchInvoices">Оновити</button>
         </div>
 
+        <div class="toolbar" style="margin-bottom: 14px; gap: 10px; flex-wrap: wrap;">
+          <select v-model="invoiceTypeFilter" class="select" style="max-width: 210px;" @change="fetchInvoices">
+            <option value="">Усі типи накладних</option>
+            <option value="incoming">Прихідні (+)</option>
+            <option value="outgoing">Видаткові (-)</option>
+          </select>
+          <input
+            v-model="invoiceSearchQuery"
+            class="input"
+            style="max-width: 320px;"
+            placeholder="Пошук за № накладної або контрагентом..."
+            @input="fetchInvoices"
+          />
+        </div>
+
         <table class="table">
           <thead>
             <tr>
@@ -688,6 +784,7 @@ onMounted(() => {
               <th>Позиції</th>
               <th>Сума</th>
               <th>Статус</th>
+              <th>Деталі</th>
               <th v-if="currentUser && ['storekeeper', 'admin'].includes(currentUser.role)">Керування</th>
             </tr>
           </thead>
@@ -707,6 +804,11 @@ onMounted(() => {
                   {{ inv.status }}
                 </span>
               </td>
+              <td>
+                <button class="btn btn--outline btn--sm" @click="selectedInvoice = inv">
+                  Детально
+                </button>
+              </td>
               <td v-if="currentUser && ['storekeeper', 'admin'].includes(currentUser.role)">
                 <select
                   :value="inv.status"
@@ -724,6 +826,48 @@ onMounted(() => {
             </tr>
           </tbody>
         </table>
+
+        <!-- Invoice details modal -->
+        <div
+          v-if="selectedInvoice"
+          style="position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; z-index: 999; padding: 16px;"
+          @click.self="selectedInvoice = null"
+        >
+          <div class="panel" style="max-width: 720px; width: 100%; margin: 0;">
+            <div class="panel__title">
+              <span>Накладна {{ selectedInvoice.id }} — Деталі</span>
+              <button class="btn btn--outline btn--sm" @click="selectedInvoice = null">Закрити</button>
+            </div>
+            <p style="font-size: 14px; margin-bottom: 12px;">
+              <strong>Тип:</strong> {{ selectedInvoice.type === 'incoming' ? 'Прихідна (+)' : 'Видаткова (-)' }} |
+              <strong>Контрагент:</strong> {{ selectedInvoice.counterparty }} |
+              <strong>Статус:</strong> {{ selectedInvoice.status }}
+            </p>
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>SKU</th>
+                  <th>Товар</th>
+                  <th>Ціна</th>
+                  <th>К-сть</th>
+                  <th>Сума</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(it, idx) in selectedInvoice.items" :key="idx">
+                  <td>{{ it.sku }}</td>
+                  <td>{{ it.productName }}</td>
+                  <td>{{ Number(it.price).toFixed(2) }} грн</td>
+                  <td>{{ it.qty }} шт.</td>
+                  <td><strong>{{ (Number(it.price) * Number(it.qty)).toFixed(2) }} грн</strong></td>
+                </tr>
+              </tbody>
+            </table>
+            <div style="text-align: right; margin-top: 14px; font-size: 17px;">
+              Разом по накладній: <strong>{{ Number(selectedInvoice.total).toFixed(2) }} грн</strong>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- TAB 4: STOREKEEPER WORKSPACE -->
@@ -846,6 +990,19 @@ onMounted(() => {
             <p><strong>Час безперервної роботи (Uptime):</strong> {{ systemStats.uptimeSeconds }} сек.</p>
             <p><strong>Використання RAM:</strong> {{ systemStats.memoryUsedMB }} MB / {{ systemStats.memoryTotalMB }} MB</p>
             <p><strong>База даних:</strong> {{ systemStats.dbConfig.database }} @ {{ systemStats.dbConfig.host }}:{{ systemStats.dbConfig.port }}</p>
+            <p><strong>Поріг низьких залишків:</strong> {{ lowStockThreshold }} шт.</p>
+          </div>
+
+          <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid #e9ecef;">
+            <div class="form-group" style="max-width: 240px;">
+              <label>Налаштувати поріг низьких залишків (шт.)</label>
+              <div style="display: flex; gap: 8px;">
+                <input v-model.number="thresholdInput" type="number" min="0" class="input" />
+                <button type="button" class="btn btn--outline btn--sm" @click="saveLowStockThreshold">
+                  Зберегти
+                </button>
+              </div>
+            </div>
           </div>
 
           <div style="margin-top: 16px;">
@@ -853,7 +1010,12 @@ onMounted(() => {
             <div v-if="backups.length" style="margin-top: 12px; font-size: 13px;">
               <strong>Останні бекапи:</strong>
               <ul style="padding-left: 18px; margin-top: 6px;">
-                <li v-for="b in backups.slice(0, 5)" :key="b.fileName">{{ b.fileName }}</li>
+                <li v-for="b in backups.slice(0, 5)" :key="b.fileName" style="margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
+                  <span>{{ b.fileName }}</span>
+                  <button type="button" class="btn btn--outline btn--sm" @click="downloadBackup(b.fileName)">
+                    Завантажити
+                  </button>
+                </li>
               </ul>
             </div>
           </div>
