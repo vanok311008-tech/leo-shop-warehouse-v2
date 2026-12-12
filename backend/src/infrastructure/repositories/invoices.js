@@ -1,9 +1,10 @@
 const { getPrisma } = require('../prisma');
 const { toInvoiceDto } = require('../mappers');
 
-async function searchInvoices({ type, q }) {
+async function searchInvoices({ type, q, userId }) {
   const invoices = await getPrisma().invoice.findMany({
     where: {
+      userId,
       type: type || undefined,
       OR: q ? [{ id: { contains: q } }, { counterparty: { contains: q } }] : undefined,
     },

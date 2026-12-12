@@ -1,6 +1,7 @@
 require('dotenv').config();
 const { Hono } = require('hono');
 const { cors } = require('hono/cors');
+const { bodyLimit } = require('hono/body-limit');
 const { serve } = require('@hono/node-server');
 const { serveStatic } = require('@hono/node-server/serve-static');
 const bcrypt = require('bcryptjs');
@@ -10,6 +11,7 @@ const path = require('path');
 const os = require('os');
 const { v4: uuidv4 } = require('uuid');
 const { createInvoice, InvoiceError, isProductId } = require('./src/application/createInvoice');
+const { detectImageExtension, MAX_IMAGE_BYTES, MAX_UPLOAD_BYTES } = require('./src/application/productImage');
 const { getDbConfig, reconnect } = require('./src/infrastructure/prisma');
 const { seedDatabase } = require('./src/infrastructure/seed');
 const { describeProductError } = require('./src/infrastructure/errors');
@@ -22,7 +24,12 @@ const backups = require('./src/infrastructure/repositories/backups');
 
 const app = new Hono();
 const PORT = Number(process.env.PORT || 4000);
-const JWT_SECRET = process.env.JWT_SECRET || 'leo_shop_warehouse_secret_2026';
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!JWT_SECRET) {
+  console.error('JWT_SECRET is not set');
+  process.exit(1);
+}
 
 const UPLOAD_DIR = path.join(__dirname, 'uploads');
 const BACKUP_DIR = path.join(__dirname, 'backups');
@@ -53,6 +60,11 @@ function saveWarehouseConfig() {
 }
 
 app.use('*', cors());
+app.use('/uploads/*', async (c, next) => {
+  if (!/\.(jpe?g|png|webp|gif)$/i.test(c.req.path)) return c.notFound();
+  c.header('X-Content-Type-Options', 'nosniff');
+  await next();
+});
 app.use('/uploads/*', serveStatic({ root: './uploads', rewriteRequestPath: (p) => p.replace(/^\/uploads/, '') }));
 
 async function getOptionalUser(c) {
@@ -146,8 +158,13 @@ app.post('/api/products', requireAuth, requireRole('storekeeper', 'admin'), asyn
   }
 });
 
+const limitUploadSize = bodyLimit({
+  maxSize: MAX_UPLOAD_BYTES,
+  onError: (c) => c.json({ error: 'Upload is larger than 25 MB' }, 413),
+});
+
 // Upload multiple photos for one product
-app.post('/api/products/:id/images', requireAuth, requireRole('storekeeper', 'admin'), async (c) => {
+app.post('/api/products/:id/images', requireAuth, requireRole('storekeeper', 'admin'), limitUploadSize, async (c) => {
   const productId = Number(c.req.param('id'));
   if (!isProductId(productId) || !(await products.productExists(productId))) {
     return c.json({ error: 'Product not found' }, 404);
@@ -159,14 +176,24 @@ app.post('/api/products/:id/images', requireAuth, requireRole('storekeeper', 'ad
   const files = formData.getAll('photos').filter((f) => typeof f === 'object' && typeof f.arrayBuffer === 'function');
   if (!files.length) return c.json({ error: 'No photos uploaded (field name: photos)' }, 400);
 
+  if (files.some((file) => file.size > MAX_IMAGE_BYTES)) {
+    return c.json({ error: 'Each photo must be at most 5 MB' }, 413);
+  }
+
+  const photos = [];
+  for (const file of files) {
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const ext = detectImageExtension(buffer);
+    if (!ext) return c.json({ error: 'Only JPEG, PNG, WEBP and GIF images are allowed' }, 400);
+    photos.push({ buffer, ext });
+  }
+
   const host = c.req.header('host') || `localhost:${PORT}`;
   const proto = c.req.header('x-forwarded-proto') || 'http';
   const savedUrls = [];
 
-  for (const file of files) {
-    const ext = path.extname(file.name || '.jpg').toLowerCase() || '.jpg';
+  for (const { buffer, ext } of photos) {
     const fileName = `${Date.now()}-${uuidv4()}${ext}`;
-    const buffer = Buffer.from(await file.arrayBuffer());
     fs.writeFileSync(path.join(UPLOAD_DIR, fileName), buffer);
     const url = `${proto}://${host}/uploads/${fileName}`;
     await products.addProductImage(productId, url);
@@ -176,12 +203,15 @@ app.post('/api/products/:id/images', requireAuth, requireRole('storekeeper', 'ad
   return c.json({ uploaded: savedUrls, images: await products.listImageUrls(productId) }, 201);
 });
 
-app.get('/api/invoices', async (c) => {
+app.get('/api/invoices', requireAuth, requireRole('partner', 'storekeeper', 'admin'), async (c) => {
+  const user = c.get('user');
   const typeFilter = String(c.req.query('type') || '').trim();
   const q = String(c.req.query('q') || '').trim().toLowerCase();
   const type = typeFilter === 'incoming' || typeFilter === 'outgoing' ? typeFilter : '';
 
-  return c.json(await invoices.searchInvoices({ type, q }));
+  const userId = user.role === 'partner' ? user.id : undefined;
+
+  return c.json(await invoices.searchInvoices({ type, q, userId }));
 });
 
 app.post('/api/invoices', async (c) => {

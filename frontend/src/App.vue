@@ -130,6 +130,8 @@ async function enterAsGuest() {
   currentUser.value = null;
   localStorage.removeItem('leo_token');
   localStorage.removeItem('leo_user');
+  invoices.value = [];
+  selectedInvoice.value = null;
   entered.value = true;
   activeTab.value = 'catalog';
   await loadAllData();
@@ -143,6 +145,7 @@ function logoutToGate() {
   localStorage.removeItem('leo_user');
   entered.value = false;
   cart.value = [];
+  invoices.value = [];
   selectedInvoice.value = null;
 }
 
@@ -174,12 +177,21 @@ async function fetchProducts() {
 }
 
 async function fetchInvoices() {
+  if (!currentUser.value) {
+    invoices.value = [];
+    return;
+  }
+
   const params = new URLSearchParams();
   if (invoiceTypeFilter.value) params.set('type', invoiceTypeFilter.value);
   if (invoiceSearchQuery.value.trim()) params.set('q', invoiceSearchQuery.value.trim());
 
-  const res = await fetch(`${API}/invoices?${params.toString()}`);
-  invoices.value = await res.json();
+  const res = await fetch(`${API}/invoices?${params.toString()}`, { headers: authHeaders() });
+  if (res.status === 401) {
+    logoutToGate();
+    return;
+  }
+  invoices.value = res.ok ? await res.json() : [];
   if (selectedInvoice.value) {
     const updated = invoices.value.find((i) => i.id === selectedInvoice.value.id);
     if (updated) selectedInvoice.value = updated;
@@ -257,7 +269,7 @@ async function submitOrder() {
   cart.value = [];
   guestName.value = '';
   await loadAllData();
-  activeTab.value = 'invoices';
+  activeTab.value = currentUser.value ? 'invoices' : 'catalog';
   notify(`Накладну ${data.id} успішно створено!`);
 }
 
@@ -506,6 +518,7 @@ onMounted(() => {
             Кошик / Замовлення ({{ cart.length }})
           </button>
           <button
+            v-if="currentUser"
             class="topbar__tab"
             :class="{ active: activeTab === 'invoices' }"
             @click="activeTab = 'invoices'"
