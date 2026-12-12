@@ -4,8 +4,8 @@ RUN apk add --no-cache openssl
 
 FROM base AS frontend-build
 WORKDIR /build
-COPY frontend/package.json frontend/package-lock.json ./
-RUN bun install
+COPY frontend/package.json frontend/bun.lock ./
+RUN bun install --frozen-lockfile
 COPY frontend/ ./
 RUN bun run build
 

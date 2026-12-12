@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
+import { ArrowRight, X } from '@lucide/vue';
 
 const API = 'http://localhost:4000/api';
 
@@ -131,6 +132,7 @@ async function enterAsGuest() {
   localStorage.removeItem('leo_token');
   localStorage.removeItem('leo_user');
   invoices.value = [];
+  messages.value = [];
   selectedInvoice.value = null;
   entered.value = true;
   activeTab.value = 'catalog';
@@ -146,6 +148,7 @@ function logoutToGate() {
   entered.value = false;
   cart.value = [];
   invoices.value = [];
+  messages.value = [];
   selectedInvoice.value = null;
 }
 
@@ -224,6 +227,7 @@ function addToCart(product) {
   if (product.stock <= 0) return;
   const existing = cart.value.find((i) => i.productId === product.id);
   if (existing) {
+    existing.max = product.stock;
     if (existing.qty < product.stock) existing.qty++;
   } else {
     cart.value.push({
@@ -236,6 +240,10 @@ function addToCart(product) {
     });
   }
   notify(`Додано в кошик: ${product.name}`);
+}
+
+function clampQty(item) {
+  item.qty = Math.min(Math.max(Math.trunc(Number(item.qty)) || 1, 1), item.max);
 }
 
 function removeFromCart(productId) {
@@ -316,7 +324,7 @@ async function uploadPhotos() {
 }
 
 async function submitIncoming() {
-  if (!incomingForm.productId || !incomingForm.qty) return;
+  if (!incomingForm.productId || !incomingForm.qty || !incomingForm.price) return;
   const res = await fetch(`${API}/invoices`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
@@ -327,7 +335,7 @@ async function submitIncoming() {
         {
           productId: Number(incomingForm.productId),
           qty: Number(incomingForm.qty),
-          price: incomingForm.price ? Number(incomingForm.price) : undefined,
+          price: Number(incomingForm.price),
         },
       ],
     }),
@@ -337,18 +345,28 @@ async function submitIncoming() {
     notify(data.error || 'Помилка прихідної накладної');
     return;
   }
+  incomingForm.price = '';
   await loadAllData();
   notify(`Прихід ${data.id} проведено, залишки оновлено!`);
 }
 
+const forwardStatus = (invoice) => invoice.nextStatuses.find((status) => status !== 'cancelled');
+
 async function updateInvoiceStatus(id, status) {
-  await fetch(`${API}/invoices/${id}/status`, {
+  const res = await fetch(`${API}/invoices/${id}/status`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ status }),
   });
-  await fetchInvoices();
-  notify(`Статус накладної ${id} змінено на ${status}`);
+  const data = await res.json();
+  await Promise.all([fetchInvoices(), fetchProducts()]);
+  notify(res.ok ? `Статус накладної ${id} змінено на ${status}` : data.error || 'Помилка зміни статусу');
+}
+
+function cancelInvoice(id) {
+  if (window.confirm(`Скасувати накладну ${id}? Цю дію не можна відмінити`)) {
+    updateInvoiceStatus(id, 'cancelled');
+  }
 }
 
 async function saveLowStockThreshold() {
@@ -407,6 +425,24 @@ async function downloadBackup(fileName) {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+async function restoreBackup(fileName) {
+  if (!window.confirm(`Відновити базу з ${fileName}? Усі поточні дані буде замінено`)) return;
+  const res = await fetch(`${API}/admin/backups/${encodeURIComponent(fileName)}/restore`, {
+    method: 'POST',
+    headers: authHeaders(),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    notify(data.error || 'Не вдалося відновити бекап');
+    return;
+  }
+  cart.value = [];
+  selectedInvoice.value = null;
+  uploadTargetProductId.value = '';
+  await loadAllData();
+  notify('Базу даних відновлено з резервної копії');
 }
 
 function badgeLabel(badge) {
@@ -744,6 +780,7 @@ onMounted(() => {
                     :max="item.max"
                     class="input"
                     style="width: 80px;"
+                    @change="clampQty(item)"
                   />
                 </td>
                 <td><strong>{{ (item.price * item.qty).toFixed(2) }} грн</strong></td>
@@ -809,7 +846,7 @@ onMounted(() => {
           </thead>
           <tbody>
             <tr v-for="inv in invoices" :key="inv.id">
-              <td><strong>{{ inv.id }}</strong></td>
+              <td class="invoice-number"><strong>{{ inv.id }}</strong></td>
               <td>{{ inv.type === 'incoming' ? 'Прихідна (+)' : 'Видаткова (-)' }}</td>
               <td>{{ inv.counterparty }}</td>
               <td>
@@ -829,18 +866,28 @@ onMounted(() => {
                 </button>
               </td>
               <td v-if="currentUser && ['storekeeper', 'admin'].includes(currentUser.role)">
-                <select
-                  :value="inv.status"
-                  class="select"
-                  style="padding: 5px 8px; font-size: 12px;"
-                  @change="updateInvoiceStatus(inv.id, $event.target.value)"
-                >
-                  <option value="new">new</option>
-                  <option value="processing">processing</option>
-                  <option value="shipped">shipped</option>
-                  <option value="completed">completed</option>
-                  <option value="cancelled">cancelled</option>
-                </select>
+                <div class="invoice-actions">
+                  <button
+                    v-if="forwardStatus(inv)"
+                    type="button"
+                    class="btn btn--outline btn--sm"
+                    :title="`Наступний статус: ${forwardStatus(inv)}`"
+                    :aria-label="`Наступний статус: ${forwardStatus(inv)}`"
+                    @click="updateInvoiceStatus(inv.id, forwardStatus(inv))"
+                  >
+                    <ArrowRight :size="16" />
+                  </button>
+                  <button
+                    v-if="inv.nextStatuses.includes('cancelled')"
+                    type="button"
+                    class="btn btn--danger btn--sm"
+                    title="Скасувати замовлення"
+                    aria-label="Скасувати замовлення"
+                    @click="cancelInvoice(inv.id)"
+                  >
+                    <X :size="16" />
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -931,11 +978,11 @@ onMounted(() => {
             <div class="grid-2" style="gap: 10px;">
               <div class="form-group">
                 <label>Актуальна ціна (грн)</label>
-                <input v-model="newProduct.price" type="number" step="0.01" class="input" required />
+                <input v-model="newProduct.price" type="number" step="0.01" min="0" class="input" required />
               </div>
               <div class="form-group">
                 <label>Стара ціна (для знижки)</label>
-                <input v-model="newProduct.oldPrice" type="number" step="0.01" class="input" />
+                <input v-model="newProduct.oldPrice" type="number" step="0.01" min="0" class="input" />
               </div>
             </div>
 
@@ -991,6 +1038,10 @@ onMounted(() => {
                 <label>Кількість одиниць у поставці</label>
                 <input v-model.number="incomingForm.qty" type="number" min="1" class="input" required />
               </div>
+              <div class="form-group">
+                <label>Закупівельна ціна (грн)</label>
+                <input v-model="incomingForm.price" type="number" step="0.01" min="0.01" class="input" required />
+              </div>
               <button type="submit" class="btn btn--green">Провести прихід на склад</button>
             </form>
           </div>
@@ -1033,6 +1084,9 @@ onMounted(() => {
                   <span>{{ b.fileName }}</span>
                   <button type="button" class="btn btn--outline btn--sm" @click="downloadBackup(b.fileName)">
                     Завантажити
+                  </button>
+                  <button type="button" class="btn btn--danger btn--sm" @click="restoreBackup(b.fileName)">
+                    Відновити
                   </button>
                 </li>
               </ul>

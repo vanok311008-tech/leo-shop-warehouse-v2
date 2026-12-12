@@ -12,6 +12,9 @@ const os = require('os');
 const { v4: uuidv4 } = require('uuid');
 const { createInvoice, InvoiceError, isProductId } = require('./src/application/createInvoice');
 const { detectImageExtension, MAX_IMAGE_BYTES, MAX_UPLOAD_BYTES } = require('./src/application/productImage');
+const { parseProductInput } = require('./src/application/productInput');
+const { changeInvoiceStatus, StatusError } = require('./src/application/invoiceStatus');
+const { isRestorableBackup } = require('./src/application/backup');
 const { getDbConfig, reconnect } = require('./src/infrastructure/prisma');
 const { seedDatabase } = require('./src/infrastructure/seed');
 const { describeProductError } = require('./src/infrastructure/errors');
@@ -129,27 +132,13 @@ app.get('/api/products', async (c) => {
 
 app.post('/api/products', requireAuth, requireRole('storekeeper', 'admin'), async (c) => {
   const body = await c.req.json().catch(() => ({}));
-  const { sku, barcode, name, categoryId, badge = 'none', price, oldPrice = null, stock = 0 } = body;
-
-  if (!sku || !barcode || !name || !categoryId || price === undefined) {
-    return c.json({ error: 'Missing required product fields' }, 400);
-  }
+  const { data, error } = parseProductInput(body);
+  if (error) return c.json({ error }, 400);
 
   try {
     const defaultImg = 'https://placehold.co/600x600/f4f6f8/82b53f?text=Leo+Shop+Product';
-    const id = await products.createProduct(
-      {
-        sku: String(sku).trim(),
-        barcode: String(barcode).trim(),
-        name: String(name).trim(),
-        categoryId: String(categoryId).trim(),
-        badge,
-        price: Number(price),
-        oldPrice: oldPrice !== null && oldPrice !== '' ? Number(oldPrice) : null,
-        stock: Math.round(Number(stock) || 0),
-      },
-      defaultImg
-    );
+    const id = await products.createProduct(data, defaultImg);
+    const { sku, barcode, name } = data;
 
     return c.json({ id, sku, barcode, name, images: [defaultImg] }, 201);
   } catch (err) {
@@ -245,11 +234,14 @@ app.patch('/api/invoices/:id/status', requireAuth, requireRole('storekeeper', 'a
   const id = c.req.param('id');
   const body = await c.req.json().catch(() => ({}));
   const status = String(body.status || '');
-  const allowed = ['new', 'processing', 'shipped', 'completed', 'cancelled'];
-  if (!allowed.includes(status)) return c.json({ error: 'Invalid status' }, 400);
 
-  await invoices.updateInvoiceStatus(id, status);
-  return c.json({ id, status });
+  try {
+    return c.json(await changeInvoiceStatus(invoices.inInvoiceTransaction, { id, status }));
+  } catch (err) {
+    if (err instanceof StatusError) return c.json({ error: err.message }, err.httpStatus);
+    console.error('Invoice status error:', err.message);
+    return c.json({ error: 'Failed to update invoice status' }, 500);
+  }
 });
 
 app.get('/api/admin/system', requireAuth, requireRole('admin'), async (c) => {
@@ -299,7 +291,7 @@ app.get('/api/admin/users', requireAuth, requireRole('admin'), async (c) => {
 });
 
 app.get('/api/messages', requireAuth, async (c) => {
-  return c.json(await messages.listLatestMessages());
+  return c.json(await messages.listLatestMessages(c.get('user').role));
 });
 
 app.post('/api/messages', requireAuth, requireRole('admin'), async (c) => {
@@ -327,20 +319,40 @@ app.get('/api/admin/backups', requireAuth, requireRole('admin'), async (c) => {
   return c.json(files.map((fileName) => ({ fileName })));
 });
 
-app.get('/api/admin/backups/:fileName', requireAuth, requireRole('admin'), async (c) => {
-  const safeName = path.basename(c.req.param('fileName') || '');
+function readBackupFile(fileName) {
+  const safeName = path.basename(fileName || '');
   const fullPath = path.join(BACKUP_DIR, safeName);
-  if (!safeName.endsWith('.json') || !fs.existsSync(fullPath)) {
-    return c.json({ error: 'Backup file not found' }, 404);
-  }
-  const content = fs.readFileSync(fullPath, 'utf8');
-  return new Response(content, {
+  if (!safeName.endsWith('.json') || !fs.existsSync(fullPath)) return null;
+  return { safeName, content: fs.readFileSync(fullPath, 'utf8') };
+}
+
+app.get('/api/admin/backups/:fileName', requireAuth, requireRole('admin'), async (c) => {
+  const file = readBackupFile(c.req.param('fileName'));
+  if (!file) return c.json({ error: 'Backup file not found' }, 404);
+  return new Response(file.content, {
     status: 200,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${safeName}"`,
+      'Content-Disposition': `attachment; filename="${file.safeName}"`,
     },
   });
+});
+
+app.post('/api/admin/backups/:fileName/restore', requireAuth, requireRole('admin'), async (c) => {
+  const file = readBackupFile(c.req.param('fileName'));
+  if (!file) return c.json({ error: 'Backup file not found' }, 404);
+
+  try {
+    const backup = JSON.parse(file.content);
+    if (!isRestorableBackup(backup)) {
+      return c.json({ error: 'This backup is incomplete and cannot be restored' }, 400);
+    }
+    await backups.restoreTables(backup);
+    return c.json({ fileName: file.safeName });
+  } catch (err) {
+    console.error('Restore error:', err.message);
+    return c.json({ error: 'Failed to restore backup' }, 500);
+  }
 });
 
 seedDatabase()

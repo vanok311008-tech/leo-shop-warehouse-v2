@@ -1,4 +1,7 @@
-const toMoney = (value) => (value === null ? null : Number(value));
+const { nextStatuses } = require('../application/invoiceStatus');
+const { BACKUP_VERSION } = require('../application/backup');
+
+const toMoney =(value) => (value === null ? null : Number(value));
 const toFixedMoney = (value) => (value === null ? null : value.toFixed(2));
 const toFlag = (value) => (value ? 1 : 0);
 
@@ -34,6 +37,7 @@ function toInvoiceDto(invoice) {
   return {
     ...toInvoiceRow(invoice),
     total: toMoney(invoice.total),
+    nextStatuses: nextStatuses(invoice.type, invoice.status),
     items: invoice.items.map((item) => ({
       productId: item.productId,
       productName: item.product.name,
@@ -67,9 +71,13 @@ function toMessageDto(message) {
   };
 }
 
-function toBackupDto({ products, images, invoices, items }) {
+function toBackupDto({ users, categories, products, images, invoices, items, messages }) {
   return {
-    products: products.map((product) => ({
+    version: BACKUP_VERSION,
+    users: users.map((user) => ({ ...toUserDto(user), password_hash: user.passwordHash })),
+    categories: categories.map(({ id, name }) => ({ id, name })),
+    messages: messages.map(toMessageDto),
+    products:products.map((product) => ({
       id: product.id,
       sku: product.sku,
       barcode: product.barcode,
@@ -98,4 +106,63 @@ function toBackupDto({ products, images, invoices, items }) {
   };
 }
 
-module.exports = { toProductDto, toInvoiceDto, toUserDto, toMessageDto, toBackupDto };
+const fromDate = (value) => (value === null ? null : new Date(value));
+
+function fromBackupDto({ users, categories, products, images, invoices, items, messages }) {
+  return {
+    users: users.map((user) => ({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      passwordHash: user.password_hash,
+      role: user.role,
+      companyName: user.company_name,
+      active: Boolean(user.active),
+      createdAt: fromDate(user.created_at),
+    })),
+    categories: categories.map(({ id, name }) => ({ id, name })),
+    products: products.map((product) => ({
+      id: product.id,
+      sku: product.sku,
+      barcode: product.barcode,
+      name: product.name,
+      categoryId: product.category_id,
+      badge: product.badge,
+      price: product.price,
+      oldPrice: product.old_price,
+      stock: product.stock,
+      createdAt: fromDate(product.created_at),
+    })),
+    images: images.map((image) => ({
+      id: image.id,
+      productId: image.product_id,
+      url: image.url,
+      isMain: Boolean(image.is_main),
+    })),
+    invoices: invoices.map((invoice) => ({
+      id: invoice.id,
+      type: invoice.type,
+      status: invoice.status,
+      counterparty: invoice.counterparty,
+      userId: invoice.user_id,
+      total: invoice.total,
+      createdAt: fromDate(invoice.created_at),
+    })),
+    items: items.map((item) => ({
+      id: item.id,
+      invoiceId: item.invoice_id,
+      productId: item.product_id,
+      qty: item.qty,
+      price: item.price,
+    })),
+    messages: messages.map((message) => ({
+      id: message.id,
+      fromName: message.from_name,
+      toRole: message.to_role,
+      text: message.text,
+      createdAt: fromDate(message.created_at),
+    })),
+  };
+}
+
+module.exports = { toProductDto, toInvoiceDto, toUserDto, toMessageDto, toBackupDto, fromBackupDto };

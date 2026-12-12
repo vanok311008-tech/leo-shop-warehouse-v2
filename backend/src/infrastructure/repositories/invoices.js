@@ -1,5 +1,7 @@
+const { Prisma } = require('@prisma/client');
 const { getPrisma } = require('../prisma');
 const { toInvoiceDto } = require('../mappers');
+const { DuplicateInvoiceIdError } = require('../../application/createInvoice');
 
 async function searchInvoices({ type, q, userId }) {
   const invoices = await getPrisma().invoice.findMany({
@@ -12,10 +14,6 @@ async function searchInvoices({ type, q, userId }) {
     orderBy: { createdAt: 'desc' },
   });
   return invoices.map(toInvoiceDto);
-}
-
-async function updateInvoiceStatus(id, status) {
-  await getPrisma().invoice.updateMany({ where: { id }, data: { status } });
 }
 
 function bindStore(tx) {
@@ -36,7 +34,31 @@ function bindStore(tx) {
       return count === 1;
     },
     async saveInvoice({ items, ...invoice }) {
-      await tx.invoice.create({ data: { ...invoice, items: { create: items } } });
+      try {
+        await tx.invoice.create({ data: { ...invoice, items: { create: items } } });
+      } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+          throw new DuplicateInvoiceIdError();
+        }
+        throw err;
+      }
+    },
+    async findInvoice(id) {
+      const invoice = await tx.invoice.findUnique({
+        where: { id },
+        include: { items: { include: { product: true } } },
+      });
+      return (
+        invoice && {
+          type: invoice.type,
+          status: invoice.status,
+          items: invoice.items.map(({ productId, qty, product }) => ({ productId, qty, productName: product.name })),
+        }
+      );
+    },
+    async moveStatus(id, from, to) {
+      const { count } = await tx.invoice.updateMany({ where: { id, status: from }, data: { status: to } });
+      return count === 1;
     },
   };
 }
@@ -45,4 +67,4 @@ function inInvoiceTransaction(work) {
   return getPrisma().$transaction((tx) => work(bindStore(tx)));
 }
 
-module.exports = { searchInvoices, updateInvoiceStatus, inInvoiceTransaction };
+module.exports = { searchInvoices, inInvoiceTransaction };
