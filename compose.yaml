@@ -1,0 +1,61 @@
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: leo_warehouse
+      MYSQL_USER: leo
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  backend:
+    build:
+      context: .
+      target: backend
+    image: leo-shop-backend
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: leo_warehouse
+      DB_USER: leo
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      DATABASE_URL: mysql://leo:${DB_PASSWORD}@db:3306/leo_warehouse
+    volumes:
+      - uploads:/app/backend/uploads
+      - backups:/app/backend/backups
+      - app-data:/app/data
+      - ./products:/app/products:ro
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+    image: leo-shop-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:8080:80"
+
+volumes:
+  db-data:
+  uploads:
+  backups:
+  app-data:

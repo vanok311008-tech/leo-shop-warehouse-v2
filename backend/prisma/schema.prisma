@@ -34,72 +34,91 @@ enum InvoiceStatus {
 
 model User {
   id           Int       @id @default(autoincrement())
-  name         String
-  email        String    @unique
-  passwordHash String
+  name         String    @db.VarChar(120)
+  email        String    @unique(map: "email") @db.VarChar(120)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
   role         Role      @default(partner)
-  companyName  String?
+  companyName  String?   @map("company_name") @db.VarChar(150)
   active       Boolean   @default(true)
-  createdAt    DateTime  @default(now())
+  createdAt    DateTime? @default(now()) @map("created_at") @db.Timestamp(0)
   invoices     Invoice[]
+
+  @@map("users")
 }
 
 model Category {
-  id       String    @id
-  name     String
+  id       String    @id @db.VarChar(60)
+  name     String    @db.VarChar(120)
   products Product[]
+
+  @@map("categories")
 }
 
 model Product {
   id           Int            @id @default(autoincrement())
-  sku          String         @unique
-  barcode      String         @unique
-  name         String
-  categoryId   String
-  category     Category       @relation(fields: [categoryId], references: [id])
+  sku          String         @unique(map: "sku") @db.VarChar(60)
+  barcode      String         @unique(map: "barcode") @db.VarChar(60)
+  name         String         @db.VarChar(255)
+  categoryId   String         @map("category_id") @db.VarChar(60)
+  category     Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_prod_cat")
   badge        Badge          @default(none)
-  price        Float
-  oldPrice     Float?
+  price        Decimal        @db.Decimal(10, 2)
+  oldPrice     Decimal?       @map("old_price") @db.Decimal(10, 2)
   stock        Int            @default(0)
   images       ProductImage[]
   invoiceItems InvoiceItem[]
-  createdAt    DateTime       @default(now())
+  createdAt    DateTime?      @default(now()) @map("created_at") @db.Timestamp(0)
+
+  @@index([categoryId], map: "fk_prod_cat")
+  @@map("products")
 }
 
 model ProductImage {
   id        Int     @id @default(autoincrement())
-  productId Int
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-  url       String
-  isMain    Boolean @default(false)
+  productId Int     @map("product_id")
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_img_prod")
+  url       String  @db.VarChar(500)
+  isMain    Boolean @default(false) @map("is_main")
+
+  @@index([productId], map: "fk_img_prod")
+  @@map("product_images")
 }
 
 model Invoice {
-  id           String        @id
+  id           String        @id @db.VarChar(40)
   type         InvoiceType
   status       InvoiceStatus @default(new)
-  counterparty String
-  userId       Int?
-  user         User?         @relation(fields: [userId], references: [id])
-  total        Float
+  counterparty String        @db.VarChar(180)
+  userId       Int?          @map("user_id")
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Restrict, map: "fk_inv_user")
+  total        Decimal       @default(0.00) @db.Decimal(12, 2)
   items        InvoiceItem[]
-  createdAt    DateTime      @default(now())
+  createdAt    DateTime?     @default(now()) @map("created_at") @db.Timestamp(0)
+
+  @@index([userId], map: "fk_inv_user")
+  @@map("invoices")
 }
 
 model InvoiceItem {
   id        Int     @id @default(autoincrement())
-  invoiceId String
-  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  productId Int
-  product   Product @relation(fields: [productId], references: [id])
+  invoiceId String  @map("invoice_id") @db.VarChar(40)
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_item_inv")
+  productId Int     @map("product_id")
+  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_item_prod")
   qty       Int
-  price     Float
+  price     Decimal @db.Decimal(10, 2)
+
+  @@index([invoiceId], map: "fk_item_inv")
+  @@index([productId], map: "fk_item_prod")
+  @@map("invoice_items")
 }
 
 model SystemMessage {
-  id        Int      @id @default(autoincrement())
-  fromName  String
-  toRole    Role     @default(storekeeper)
-  text      String
-  createdAt DateTime @default(now())
+  id        Int       @id @default(autoincrement())
+  fromName  String    @map("from_name") @db.VarChar(120)
+  toRole    Role      @default(storekeeper) @map("to_role")
+  text      String    @db.Text
+  createdAt DateTime? @default(now()) @map("created_at") @db.Timestamp(0)
+
+  @@map("system_messages")
 }

@@ -2,7 +2,7 @@
 
 ## Tech Stack
 - **Backend:** Node.js + Hono + Prisma ORM
-- **Database:** MySQL (XAMPP)
+- **Database:** MySQL 8.4 (Docker)
 - **Frontend:** Vue 3 (Vite) + SCSS
 - **API Testing:** Bruno
 - **Project Management:** Git + GanttProject

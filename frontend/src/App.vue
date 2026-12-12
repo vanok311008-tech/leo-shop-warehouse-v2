@@ -46,7 +46,7 @@ const newProduct = reactive({
   sku: '',
   barcode: '',
   name: '',
-  categoryId: 'blackout',
+  categoryId: '',
   badge: 'new',
   price: '',
   oldPrice: '',
@@ -154,6 +154,9 @@ function fillPreset(email) {
 async function fetchCategories() {
   const res = await fetch(`${API}/categories`);
   categories.value = await res.json();
+  if (!categories.value.some((c) => c.id === newProduct.categoryId)) {
+    newProduct.categoryId = categories.value[0]?.id || '';
+  }
 }
 
 async function fetchProducts() {
@@ -557,7 +560,8 @@ onMounted(() => {
         style="padding: 12px 16px; background: #fff4f4; border-color: #f5b7b1;"
       >
         <strong>Критичні залишки (≤ {{ lowStockThreshold }} шт.):</strong>
-        {{ lowStockProducts.map((p) => `${p.name} (${p.stock} шт.)`).join(', ') }}
+        {{ lowStockProducts.slice(0, 5).map((p) => `${p.name} (${p.stock} шт.)`).join(', ') }}
+        <span v-if="lowStockProducts.length > 5">та ще {{ lowStockProducts.length - 5 }}</span>
       </div>
 
       <!-- TAB 1: CATALOG -->
@@ -639,6 +643,7 @@ onMounted(() => {
 
                 <div class="product-card__img-wrap">
                   <img
+                    loading="lazy"
                     :src="prod.images[activeImageIdx[prod.id] || 0] || 'https://placehold.co/400x400?text=No+Photo'"
                     :alt="prod.name"
                   />
@@ -649,6 +654,7 @@ onMounted(() => {
                   <img
                     v-for="(imgUrl, idx) in prod.images"
                     :key="idx"
+                    loading="lazy"
                     :src="imgUrl"
                     :class="{ active: (activeImageIdx[prod.id] || 0) === idx }"
                     @click="activeImageIdx[prod.id] = idx"
