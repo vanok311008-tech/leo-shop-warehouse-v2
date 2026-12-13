@@ -1,7 +1,6 @@
-const { getPrisma } = require('../prisma');
+import { getPrisma } from '../prisma.js';
 
-function listCategories() {
-  return getPrisma().category.findMany({ orderBy: { name: 'asc' } });
+export function listCategories() {
+  // The list is public, so partner discounts must not get into it
+  return getPrisma().category.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
 }
-
-module.exports = { listCategories };

@@ -1,5 +1,5 @@
-const bcrypt = require('bcryptjs');
-const { getPrisma } = require('./prisma');
+import bcrypt from 'bcryptjs';
+import { getPrisma } from './prisma.js';
 
 const DEMO_CATEGORIES = [
   { id: 'blackout', name: 'Blackout Goods' },
@@ -16,7 +16,7 @@ const DEMO_USERS = [
   { name: 'Partner SvitloTrade', email: 'partner@leoshop.ua', role: 'partner', companyName: 'SvitloTrade LLC' },
 ];
 
-async function seedDatabase() {
+export async function seedDatabase() {
   const prisma = getPrisma();
 
   if ((await prisma.category.count()) === 0) {
@@ -38,5 +38,3 @@ async function seedDatabase() {
     });
   }
 }
-
-module.exports = { seedDatabase };

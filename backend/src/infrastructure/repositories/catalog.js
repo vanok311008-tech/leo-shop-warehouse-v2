@@ -1,11 +1,11 @@
-const { getPrisma } = require('../prisma');
+import { getPrisma } from '../prisma.js';
 
-async function listProductSkus() {
+export async function listProductSkus() {
   const products = await getPrisma().product.findMany({ select: { sku: true } });
   return products.map((product) => product.sku);
 }
 
-async function applyCatalogImport({ entries, obsoleteSkus, removableCategoryIds, generatedCategoryPrefix }) {
+export async function applyCatalogImport({ entries, obsoleteSkus, removableCategoryIds, generatedCategoryPrefix }) {
   await getPrisma().$transaction(
     async (tx) => {
       await tx.category.createMany({ data: entries.map((entry) => entry.category), skipDuplicates: true });
@@ -27,5 +27,3 @@ async function applyCatalogImport({ entries, obsoleteSkus, removableCategoryIds,
     { timeout: 60000 },
   );
 }
-
-module.exports = { listProductSkus, applyCatalogImport };

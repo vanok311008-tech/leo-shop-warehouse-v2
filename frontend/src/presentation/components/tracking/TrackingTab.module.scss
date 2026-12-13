@@ -1,0 +1,25 @@
+@use '../../../styles/variables' as *;
+
+input.number {
+  max-width: 440px;
+}
+
+.error {
+  color: $leo-red;
+  font-size: 14px;
+}
+
+.info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.total {
+  text-align: right;
+  margin-top: 14px;
+  font-size: 17px;
+}

@@ -1,0 +1,12 @@
+// Two classes in the selector, so that these win over the shared panel regardless of CSS order
+div.message {
+  padding: 12px 16px;
+  background: #fff9f2;
+  border-color: #ffd5a8;
+}
+
+div.lowStock {
+  padding: 12px 16px;
+  background: #fff4f4;
+  border-color: #f5b7b1;
+}

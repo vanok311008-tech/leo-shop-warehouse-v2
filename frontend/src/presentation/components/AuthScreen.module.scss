@@ -1,0 +1,109 @@
+@use '../../styles/variables' as *;
+
+.screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: linear-gradient(135deg, #eef7e6 0%, #fff6ef 100%);
+}
+
+.box {
+  width: 100%;
+  max-width: 860px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.08);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+
+  @media (max-width: 760px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.left {
+  background: linear-gradient(160deg, $leo-green 0%, $leo-green-dark 100%);
+  color: #fff;
+  padding: 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.right {
+  padding: 36px;
+}
+
+.title {
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+.lead {
+  opacity: 0.92;
+  font-size: 15px;
+}
+
+.roles {
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.rolesTitle {
+  margin-bottom: 8px;
+}
+
+.heading {
+  margin-bottom: 6px;
+}
+
+.hint {
+  color: $leo-muted;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.preset {
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid $leo-border;
+  border-radius: 8px;
+  background: #fafafa;
+  cursor: pointer;
+  font-size: 12px;
+  transition: 0.15s;
+
+  strong { display: block; font-size: 13px; color: $leo-text; }
+  span { color: $leo-muted; }
+
+  &:hover {
+    border-color: $leo-orange;
+    background: #fff8f4;
+  }
+}
+
+.error {
+  color: $leo-red;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.submit {
+  flex: 1;
+}

@@ -1,12 +1,12 @@
-const { nextStatuses } = require('../application/invoiceStatus');
-const { BACKUP_VERSION } = require('../application/backup');
-const { toRelativeUploadUrl } = require('../application/productImage');
+import { nextStatuses } from '../application/invoiceStatus.js';
+import { BACKUP_VERSION } from '../application/backup.js';
+import { toRelativeUploadUrl } from '../application/productImage.js';
 
-const toMoney =(value) => (value === null ? null : Number(value));
+const toMoney = (value) => (value === null ? null : Number(value));
 const toFixedMoney = (value) => (value === null ? null : value.toFixed(2));
 const toFlag = (value) => (value ? 1 : 0);
 
-function toProductDto(product) {
+export function toProductDto(product) {
   return {
     id: product.id,
     sku: product.sku,
@@ -34,7 +34,7 @@ function toInvoiceRow(invoice) {
   };
 }
 
-function toInvoiceDto(invoice) {
+export function toInvoiceDto(invoice) {
   return {
     ...toInvoiceRow(invoice),
     total: toMoney(invoice.total),
@@ -50,7 +50,7 @@ function toInvoiceDto(invoice) {
   };
 }
 
-function toUserDto(user) {
+export function toUserDto(user) {
   return {
     id: user.id,
     name: user.name,
@@ -62,7 +62,7 @@ function toUserDto(user) {
   };
 }
 
-function toMessageDto(message) {
+export function toMessageDto(message) {
   return {
     id: message.id,
     from_name: message.fromName,
@@ -72,13 +72,14 @@ function toMessageDto(message) {
   };
 }
 
-function toBackupDto({ users, categories, products, images, invoices, items, messages }) {
+export function toBackupDto({ users, categories, products, images, invoices, items, messages, settings }) {
   return {
     version: BACKUP_VERSION,
     users: users.map((user) => ({ ...toUserDto(user), password_hash: user.passwordHash })),
-    categories: categories.map(({ id, name }) => ({ id, name })),
+    categories: categories.map(({ id, name, partnerDiscount }) => ({ id, name, partner_discount: partnerDiscount })),
+    settings: settings.map(({ id, lowStockThreshold }) => ({ id, low_stock_threshold: lowStockThreshold })),
     messages: messages.map(toMessageDto),
-    products:products.map((product) => ({
+    products: products.map((product) => ({
       id: product.id,
       sku: product.sku,
       barcode: product.barcode,
@@ -109,8 +110,10 @@ function toBackupDto({ users, categories, products, images, invoices, items, mes
 
 const fromDate = (value) => (value === null ? null : new Date(value));
 
-function fromBackupDto({ users, categories, products, images, invoices, items, messages }) {
+// Settings and discounts are optional: copies made before they moved into the database lack them
+export function fromBackupDto({ users, categories, products, images, invoices, items, messages, settings }) {
   return {
+    settings: settings?.map(({ id, low_stock_threshold }) => ({ id, lowStockThreshold: low_stock_threshold })),
     users: users.map((user) => ({
       id: user.id,
       name: user.name,
@@ -121,7 +124,7 @@ function fromBackupDto({ users, categories, products, images, invoices, items, m
       active: Boolean(user.active),
       createdAt: fromDate(user.created_at),
     })),
-    categories: categories.map(({ id, name }) => ({ id, name })),
+    categories: categories.map(({ id, name, partner_discount }) => ({ id, name, partnerDiscount: partner_discount })),
     products: products.map((product) => ({
       id: product.id,
       sku: product.sku,
@@ -165,5 +168,3 @@ function fromBackupDto({ users, categories, products, images, invoices, items, m
     })),
   };
 }
-
-module.exports = { toProductDto, toInvoiceDto, toUserDto, toMessageDto, toBackupDto, fromBackupDto };

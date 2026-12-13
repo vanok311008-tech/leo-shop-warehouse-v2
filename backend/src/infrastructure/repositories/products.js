@@ -1,10 +1,10 @@
-const { Badge } = require('@prisma/client');
-const { getPrisma } = require('../prisma');
-const { toProductDto } = require('../mappers');
+import { Badge } from '@prisma/client';
+import { getPrisma } from '../prisma.js';
+import { toProductDto } from '../mappers.js';
 
 const IMAGE_ORDER = [{ isMain: 'desc' }, { id: 'asc' }];
 
-async function searchProducts({ q, category, badge }) {
+export async function searchProducts({ q, category, badge }) {
   if (badge && !Object.values(Badge).includes(badge)) return [];
 
   const products = await getPrisma().product.findMany({
@@ -19,24 +19,22 @@ async function searchProducts({ q, category, badge }) {
   return products.map(toProductDto);
 }
 
-async function createProduct(data, mainImageUrl) {
+export async function createProduct(data, mainImageUrl) {
   const product = await getPrisma().product.create({
     data: { ...data, images: { create: { url: mainImageUrl, isMain: true } } },
   });
   return product.id;
 }
 
-async function productExists(id) {
+export async function productExists(id) {
   return (await getPrisma().product.count({ where: { id } })) > 0;
 }
 
-async function addProductImage(productId, url) {
+export async function addProductImage(productId, url) {
   await getPrisma().productImage.create({ data: { productId, url } });
 }
 
-async function listImageUrls(productId) {
+export async function listImageUrls(productId) {
   const images = await getPrisma().productImage.findMany({ where: { productId }, orderBy: IMAGE_ORDER });
   return images.map((image) => image.url);
 }
-
-module.exports = { searchProducts, createProduct, productExists, addProductImage, listImageUrls };

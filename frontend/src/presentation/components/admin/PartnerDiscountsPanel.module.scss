@@ -1,0 +1,22 @@
+.form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.category {
+  flex: 1 1 200px;
+}
+
+.percent {
+  width: 100px;
+}
+
+.add {
+  margin-bottom: 12px;
+}
+
+.empty {
+  font-size: 13px;
+}

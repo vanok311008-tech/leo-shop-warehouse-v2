@@ -1,0 +1,22 @@
+.items {
+  margin-bottom: 16px;
+}
+
+input.qty {
+  width: 80px;
+}
+
+.guest {
+  max-width: 360px;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+.total {
+  font-size: 18px;
+}

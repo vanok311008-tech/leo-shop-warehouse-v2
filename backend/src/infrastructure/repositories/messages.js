@@ -1,7 +1,7 @@
-const { getPrisma } = require('../prisma');
-const { toMessageDto } = require('../mappers');
+import { getPrisma } from '../prisma.js';
+import { toMessageDto } from '../mappers.js';
 
-async function listLatestMessages(role) {
+export async function listLatestMessages(role) {
   const messages = await getPrisma().systemMessage.findMany({
     where: role === 'admin' ? undefined : { toRole: role },
     orderBy: { id: 'desc' },
@@ -10,9 +10,7 @@ async function listLatestMessages(role) {
   return messages.map(toMessageDto);
 }
 
-async function createMessage({ fromName, toRole, text }) {
+export async function createMessage({ fromName, toRole, text }) {
   const message = await getPrisma().systemMessage.create({ data: { fromName, toRole, text } });
   return message.id;
 }
-
-module.exports = { listLatestMessages, createMessage };

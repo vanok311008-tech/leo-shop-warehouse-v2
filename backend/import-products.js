@@ -1,13 +1,13 @@
-require('dotenv').config();
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
-const { disconnect } = require('./src/infrastructure/prisma');
-const { listProductSkus, applyCatalogImport } = require('./src/infrastructure/repositories/catalog');
+import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { disconnect } from './src/infrastructure/prisma.js';
+import { listProductSkus, applyCatalogImport } from './src/infrastructure/repositories/catalog.js';
 
-const CATALOG_DIR = process.env.CATALOG_DIR || path.join(__dirname, '..', 'products');
+const CATALOG_DIR = process.env.CATALOG_DIR || path.join(import.meta.dirname, '..', 'products');
 const CSV_FILE = path.join(CATALOG_DIR, 'products.csv');
-const IMAGES_DIR = path.join(__dirname, 'uploads', 'catalog');
+const IMAGES_DIR = path.join(import.meta.dirname, 'uploads', 'catalog');
 const IN_STOCK_QTY = 25;
 const CATALOG_SIZE = 100;
 const CATEGORY_PREFIX = 'cat-';

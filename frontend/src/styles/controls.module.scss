@@ -1,0 +1,145 @@
+@use 'sass:color';
+@use './variables' as *;
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  &.green {
+    background: $leo-green;
+    color: #fff;
+    &:hover:not(:disabled) { background: $leo-green-dark; }
+  }
+
+  &.orange {
+    background: $leo-orange;
+    color: #fff;
+    &:hover:not(:disabled) { background: color.adjust($leo-orange, $lightness: -7%); }
+  }
+
+  &.outline {
+    background: #fff;
+    border-color: $leo-border;
+    color: $leo-text;
+    &:hover:not(:disabled) { border-color: $leo-green; color: $leo-green-dark; }
+  }
+
+  &.danger {
+    background: #fff1f0;
+    border-color: #ffa39e;
+    color: $leo-red;
+    &:hover:not(:disabled) { background: $leo-red; color: #fff; }
+  }
+
+  &.sm {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+}
+
+.input, .select {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid $leo-border;
+  border-radius: 8px;
+  font-size: 14px;
+  background: #fff;
+  &:focus {
+    outline: none;
+    border-color: $leo-green;
+    box-shadow: 0 0 0 3px rgba($leo-green, 0.15);
+  }
+}
+
+.panel {
+  background: #fff;
+  border: 1px solid $leo-border;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.panelTitle {
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  @media (max-width: 860px) { grid-template-columns: 1fr; }
+
+  &.tight { gap: 10px; }
+}
+
+.toolbar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.formGroup {
+  margin-bottom: 12px;
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 5px;
+    color: #3b4048;
+  }
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid $leo-border;
+  }
+
+  th {
+    background: #f8f9fa;
+    font-weight: 700;
+    color: $leo-muted;
+  }
+}
+
+.rolePill {
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-weight: 700;
+  font-size: 12px;
+  background: #eef7e6;
+  color: $leo-green-dark;
+
+  &.admin { background: #fdecea; color: $leo-red; }
+  &.storekeeper { background: #fff3e6; color: $leo-orange; }
+  &.partner { background: #e8f1fc; color: $leo-blue; }
+}
+
+.muted {
+  color: $leo-muted;
+}

@@ -1,10 +1,10 @@
-const { MAX_INT, toNumber, isPrice } = require('./numbers');
+import { MAX_INT, toNumber, isPrice } from './numbers.js';
 
 const BADGES = ['none', 'hit', 'sale', 'new'];
 
 const isEmpty = (value) => value === undefined || value === null || value === '';
 
-function parseProductInput(body) {
+export function parseProductInput(body) {
   const { sku, barcode, name, categoryId, badge = 'none', price, oldPrice, stock } = body || {};
 
   if (!sku || !barcode || !name || !categoryId || isEmpty(price)) return { error: 'Missing required product fields' };
@@ -29,5 +29,3 @@ function parseProductInput(body) {
 
   return { data };
 }
-
-module.exports = { parseProductInput };

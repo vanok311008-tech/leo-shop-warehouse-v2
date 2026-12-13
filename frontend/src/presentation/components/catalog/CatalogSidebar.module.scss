@@ -1,0 +1,39 @@
+@use '../../../styles/variables' as *;
+
+.sidebar {
+  background: #fff;
+  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid $leo-border;
+  height: fit-content;
+}
+
+.title {
+  font-size: 13px;
+  text-transform: uppercase;
+  color: $leo-muted;
+  margin-bottom: 10px;
+  letter-spacing: 0.5px;
+
+  &.spaced { margin-top: 18px; }
+}
+
+.item {
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  cursor: pointer;
+  margin-bottom: 4px;
+  color: $leo-text;
+
+  &:hover { background: $leo-bg; }
+  &.active {
+    background: $leo-green;
+    color: #fff;
+    font-weight: 600;
+  }
+}

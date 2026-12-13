@@ -1,16 +1,23 @@
-const { Prisma } = require('@prisma/client');
-const { getPrisma } = require('../prisma');
-const { toInvoiceDto } = require('../mappers');
-const { DuplicateInvoiceIdError } = require('../../application/createInvoice');
+import { Prisma } from '@prisma/client';
+import { getPrisma } from '../prisma.js';
+import { toInvoiceDto } from '../mappers.js';
+import { DuplicateInvoiceIdError } from '../../application/createInvoice.js';
 
-async function searchInvoices({ type, q, userId }) {
+const WITH_ITEMS = { items: { include: { product: true }, orderBy: { id: 'asc' } } };
+
+export async function findInvoiceById(id) {
+  const invoice = await getPrisma().invoice.findUnique({ where: { id }, include: WITH_ITEMS });
+  return invoice && toInvoiceDto(invoice);
+}
+
+export async function searchInvoices({ type, q, userId }) {
   const invoices = await getPrisma().invoice.findMany({
     where: {
       userId,
       type: type || undefined,
       OR: q ? [{ id: { contains: q } }, { counterparty: { contains: q } }] : undefined,
     },
-    include: { items: { include: { product: true }, orderBy: { id: 'asc' } } },
+    include: WITH_ITEMS,
     orderBy: { createdAt: 'desc' },
   });
   return invoices.map(toInvoiceDto);
@@ -20,7 +27,7 @@ function bindStore(tx) {
   return {
     async findProduct(id) {
       const product = await tx.product.findUnique({ where: { id } });
-      return product && { name: product.name, price: Number(product.price) };
+      return product && { name: product.name, price: Number(product.price), categoryId: product.categoryId };
     },
     async increaseStock(id, qty) {
       await tx.product.update({ where: { id }, data: { stock: { increment: qty } } });
@@ -63,8 +70,6 @@ function bindStore(tx) {
   };
 }
 
-function inInvoiceTransaction(work) {
+export function inInvoiceTransaction(work) {
   return getPrisma().$transaction((tx) => work(bindStore(tx)));
 }
-
-module.exports = { searchInvoices, inInvoiceTransaction };

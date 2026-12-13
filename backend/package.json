@@ -20,5 +20,5 @@
   "scripts": {
     "test": "bun test"
   },
-  "type": "commonjs"
+  "type": "module"
 }

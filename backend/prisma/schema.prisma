@@ -47,11 +47,19 @@ model User {
 }
 
 model Category {
-  id       String    @id @db.VarChar(60)
-  name     String    @db.VarChar(120)
-  products Product[]
+  id              String    @id @db.VarChar(60)
+  name            String    @db.VarChar(120)
+  partnerDiscount Int       @default(0) @map("partner_discount")
+  products        Product[]
 
   @@map("categories")
+}
+
+model WarehouseSettings {
+  id                Int @id @default(1)
+  lowStockThreshold Int @default(10) @map("low_stock_threshold")
+
+  @@map("warehouse_settings")
 }
 
 model Product {

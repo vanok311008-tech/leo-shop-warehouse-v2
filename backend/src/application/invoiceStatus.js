@@ -1,13 +1,13 @@
 const FORWARD = { new: 'processing', processing: 'shipped', shipped: 'completed' };
 
-class StatusError extends Error {
+export class StatusError extends Error {
   constructor(message, httpStatus = 400) {
     super(message);
     this.httpStatus = httpStatus;
   }
 }
 
-function nextStatuses(type, status) {
+export function nextStatuses(type, status) {
   if (status === 'cancelled') return [];
   if (FORWARD[status]) return [FORWARD[status], 'cancelled'];
   // Incoming invoices are created as completed, so that is the only point where they can be reverted
@@ -24,7 +24,7 @@ async function revertStock(store, { type, items }) {
   }
 }
 
-async function changeInvoiceStatus(inTransaction, { id, status }) {
+export async function changeInvoiceStatus(inTransaction, { id, status }) {
   return inTransaction(async (store) => {
     const invoice = await store.findInvoice(id);
     if (!invoice) throw new StatusError('Invoice not found', 404);
@@ -39,5 +39,3 @@ async function changeInvoiceStatus(inTransaction, { id, status }) {
     return { id, status };
   });
 }
-
-module.exports = { nextStatuses, changeInvoiceStatus, StatusError };
