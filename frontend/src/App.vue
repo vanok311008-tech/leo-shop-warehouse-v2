@@ -2,7 +2,7 @@
 import { ref, reactive, computed, onMounted } from 'vue';
 import { ArrowRight, X } from '@lucide/vue';
 
-const API = 'http://localhost:4000/api';
+const API = '/api';
 
 // Auth & Role state (starts with Gate screen so user chooses role or logs in)
 const entered = ref(false);

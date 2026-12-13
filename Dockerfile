@@ -37,4 +37,4 @@ RUN mkdir -p uploads backups /app/data && chown node:node uploads backups /app/d
 
 USER node
 EXPOSE 4000
-CMD ["sh", "-c", "prisma migrate deploy || exit 1; prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma; node import-products.js || exit 1; exec node server.js"]
+CMD ["node", "server.js"]

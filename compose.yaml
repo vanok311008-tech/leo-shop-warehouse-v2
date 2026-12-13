@@ -1,3 +1,10 @@
+x-db-env: &db-env
+  DB_HOST: db
+  DB_PORT: 3306
+  DB_NAME: leo_warehouse
+  DB_USER: leo
+  DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+
 services:
   db:
     image: mysql:8.4
@@ -18,30 +25,47 @@ services:
       retries: 20
       start_period: 30s
 
+  migrate:
+    # Reuses the image built by the backend service
+    image: leo-shop-backend
+    pull_policy: never
+    command:
+      - sh
+      - -c
+      - >-
+        prisma migrate deploy
+        && prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+        && node import-products.js
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *db-env
+    volumes:
+      - uploads:/app/backend/uploads
+      - ./products:/app/products:ro
+
   backend:
     build:
       context: .
       target: backend
     image: leo-shop-backend
     init: true
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:4000:4000"
     environment:
-      DB_HOST: db
-      DB_PORT: 3306
-      DB_NAME: leo_warehouse
-      DB_USER: leo
-      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      <<: *db-env
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
-      DATABASE_URL: mysql://leo:${DB_PASSWORD}@db:3306/leo_warehouse
     volumes:
       - uploads:/app/backend/uploads
       - backups:/app/backend/backups
       - app-data:/app/data
-      - ./products:/app/products:ro
 
   frontend:
     build:
@@ -49,10 +73,17 @@ services:
       target: frontend
     image: leo-shop-frontend
     restart: unless-stopped
+
+  nginx:
+    image: nginx:1-alpine
+    restart: unless-stopped
     depends_on:
       - backend
+      - frontend
     ports:
       - "127.0.0.1:8080:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
 
 volumes:
   db-data:

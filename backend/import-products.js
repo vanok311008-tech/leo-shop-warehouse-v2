@@ -8,7 +8,6 @@ const { listProductSkus, applyCatalogImport } = require('./src/infrastructure/re
 const CATALOG_DIR = process.env.CATALOG_DIR || path.join(__dirname, '..', 'products');
 const CSV_FILE = path.join(CATALOG_DIR, 'products.csv');
 const IMAGES_DIR = path.join(__dirname, 'uploads', 'catalog');
-const PUBLIC_URL = process.env.PUBLIC_API_URL || `http://localhost:${process.env.PORT || 4000}`;
 const IN_STOCK_QTY = 25;
 const CATALOG_SIZE = 100;
 const CATEGORY_PREFIX = 'cat-';
@@ -107,7 +106,7 @@ function storeImage(row) {
 
   const target = path.join(IMAGES_DIR, fileName);
   if (!fs.existsSync(target)) fs.copyFileSync(source, target);
-  return `${PUBLIC_URL}/uploads/catalog/${encodeURIComponent(fileName)}`;
+  return `/uploads/catalog/${encodeURIComponent(fileName)}`;
 }
 
 function toPrices(row) {

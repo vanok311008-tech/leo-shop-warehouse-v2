@@ -177,14 +177,12 @@ app.post('/api/products/:id/images', requireAuth, requireRole('storekeeper', 'ad
     photos.push({ buffer, ext });
   }
 
-  const host = c.req.header('host') || `localhost:${PORT}`;
-  const proto = c.req.header('x-forwarded-proto') || 'http';
   const savedUrls = [];
 
   for (const { buffer, ext } of photos) {
     const fileName = `${Date.now()}-${uuidv4()}${ext}`;
     fs.writeFileSync(path.join(UPLOAD_DIR, fileName), buffer);
-    const url = `${proto}://${host}/uploads/${fileName}`;
+    const url = `/uploads/${fileName}`;
     await products.addProductImage(productId, url);
     savedUrls.push(url);
   }

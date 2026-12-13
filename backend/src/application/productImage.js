@@ -15,4 +15,8 @@ function detectImageExtension(bytes) {
   return match ? match.ext : null;
 }
 
-module.exports = { detectImageExtension, MAX_IMAGE_BYTES, MAX_UPLOAD_BYTES };
+const LOCAL_UPLOAD_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(?=\/uploads\/)/;
+
+const toRelativeUploadUrl = (url) => url.replace(LOCAL_UPLOAD_ORIGIN, '');
+
+module.exports = { detectImageExtension, toRelativeUploadUrl, MAX_IMAGE_BYTES, MAX_UPLOAD_BYTES };

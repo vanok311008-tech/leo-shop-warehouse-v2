@@ -1,5 +1,6 @@
 const { nextStatuses } = require('../application/invoiceStatus');
 const { BACKUP_VERSION } = require('../application/backup');
+const { toRelativeUploadUrl } = require('../application/productImage');
 
 const toMoney =(value) => (value === null ? null : Number(value));
 const toFixedMoney = (value) => (value === null ? null : value.toFixed(2));
@@ -136,7 +137,7 @@ function fromBackupDto({ users, categories, products, images, invoices, items, m
     images: images.map((image) => ({
       id: image.id,
       productId: image.product_id,
-      url: image.url,
+      url: toRelativeUploadUrl(image.url),
       isMain: Boolean(image.is_main),
     })),
     invoices: invoices.map((invoice) => ({
