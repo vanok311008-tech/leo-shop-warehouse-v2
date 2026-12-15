@@ -1,9 +1,9 @@
 import { computed, ref } from 'vue';
 import { ROLE_LABELS } from '../domain/labels.js';
-import { clearSession, loadToken, loadUser, saveSession } from '../infrastructure/storage.js';
+import { clearSession, loadGuest, loadToken, loadUser, saveGuest, saveSession } from '../infrastructure/storage.js';
 
 const currentUser = ref(loadUser());
-const entered = ref(Boolean(loadToken() && currentUser.value));
+const entered = ref(loadGuest() || Boolean(loadToken() && currentUser.value));
 const activeTab = ref('catalog');
 const resetHandlers = [];
 
@@ -30,6 +30,7 @@ function signIn(token, user) {
 
 function signInAsGuest() {
   endSession();
+  saveGuest();
   entered.value = true;
   activeTab.value = 'catalog';
 }

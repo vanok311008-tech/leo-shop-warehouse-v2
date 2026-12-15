@@ -65,3 +65,28 @@
   gap: 10px;
   font-size: 13px;
 }
+
+@media (max-width: 760px) {
+  .inner {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+
+  .brand { font-size: 17px; }
+
+  .tag,
+  .name { display: none; }
+
+  .nav {
+    order: 3;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .tab {
+    flex-shrink: 0;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+}

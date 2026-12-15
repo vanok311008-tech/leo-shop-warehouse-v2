@@ -1,6 +1,6 @@
 # Запуск у Docker
 
-Проєкт запускається лише через Docker: база даних, backend, frontend і nginx працюють у контейнерах
+Локально проєкт запускається через Docker Compose: база даних, backend і frontend працюють у контейнерах. nginx не використовується, frontend віддає власний невеликий сервер `frontend/serve.js`. Розгортання на Railway описане в `docs/railway.md`
 
 ## Підготовка
 
@@ -12,8 +12,8 @@
 docker compose up --build -d
 ```
 
-- Застосунок (nginx): `http://localhost:8080`
-- API: `http://localhost:8080/api`, напряму в backend - `http://localhost:4000/api`
+- Застосунок: `http://localhost:8080`
+- API: `http://localhost:4000/api`, перевірка стану - `http://localhost:4000/api/health`
 - MySQL: `127.0.0.1:3306`
 
 ```sh
@@ -26,24 +26,15 @@ docker compose down
 
 ## Що відбувається під час старту
 
-1. Піднімається MySQL 8.4
+1. Піднімається MySQL 8.4. На новому томі `db-data` скрипт `docker/db-init.sql` дає користувачу `leo` права на бази `leo_*`, зокрема на shadow-базу для `migrate dev`
 2. Коли база готова, одноразовий сервіс `migrate` виконує три кроки. Помилка на будь-якому зупиняє запуск:
    - `prisma migrate deploy` застосовує нові міграції з `backend/prisma/migrations`
    - `prisma migrate diff --exit-code` перевіряє, що база відповідає `schema.prisma`
-   - `backend/import-products.js` вибирає з `products/products.csv` 100 товарів без дублікатів (за назвою, фото та `item_group_id`) і додає ті, яких ще немає. Демо-товари та решту товарів із CSV він прибирає з бази, крім тих, що є в накладних. Наявні товари не перезаписує
+   - `backend/import-products.js` заливає каталог лише в порожню таблицю `products`: 100 товарів із `products/products.csv` без дублікатів (за назвою, фото та `item_group_id`), товари зі знижкою отримують мітку `sale`. Якщо в базі вже є товари, імпорт нічого не змінює. Правила відбору лежать у `backend/src/application/catalogImport`
 3. Після успішного `migrate` стартує `backend`, `server.js` створює демо-користувачів у порожній базі
-4. `nginx` приймає запити на порту 8080
+4. Стартує `frontend` на порту 8080. Адреса API вшивається в збірку через `VITE_API_URL`, у compose це `http://localhost:4000/api`
 
-`backend` і `nginx` перезапускаються самі, зокрема після перезавантаження комп'ютера. Міграції при цьому не повторюються, вони виконуються під час `docker compose up`
-
-## Nginx
-
-Конфіг лежить у `nginx/default.conf` і підключається в контейнер без перезбирання образів:
-
-- `/api/` та `/uploads/` йдуть у `backend`
-- усе інше йде у `frontend`
-
-Після зміни конфігу виконайте `docker compose restart nginx`
+`backend` і `frontend` перезапускаються самі, зокрема після перезавантаження комп'ютера. Міграції при цьому не повторюються, вони виконуються під час `docker compose up`
 
 ## Доступ до бази з коду
 
@@ -52,9 +43,22 @@ docker compose down
 ## Зміна схеми
 
 1. Запустіть базу: `docker compose up -d db`
-2. Впишіть `DATABASE_URL` у кореневий `.env` (приклад у `.env.example`). Потрібен користувач `root`, бо `migrate dev` створює тимчасову shadow-базу
+2. Впишіть у кореневий `.env` змінні `DB_HOST=127.0.0.1`, `DB_USER=leo`, `DB_NAME=leo_warehouse` (приклад у `.env.example`). Root-пароль не потрібен: shadow-базу `leo_warehouse_shadow` створює сам користувач `leo`
 3. Змініть `backend/prisma/schema.prisma`
 4. У `backend` виконайте `bun install`, потім `bunx prisma migrate dev --name <опис>`
+
+Якщо том `db-data` створений до появи `docker/db-init.sql`, видайте права один раз:
+
+```sh
+docker compose exec db mysql -uroot -p -e "GRANT ALL PRIVILEGES ON \`leo\_%\`.* TO 'leo'@'%';"
+```
+
+## Резервні копії
+
+- Копія - це каталог `backend/backups/backup-<мітка>/` з `data.json` (права `0600`) і папкою `uploads` із фото. Старі копії у вигляді одного `backup-*.json` також відновлюються, але без фото
+- `data.json` містить bcrypt-хеші паролів, тому файл треба берегти і не передавати стороннім
+- Завантажити копію на сервер можна запитом `POST /api/admin/backups/upload` з вмістом `data.json` у тілі (приклад у `bruno-collection/Untitled Collection/Upload Backup.yml`). Така копія не містить фото
+- Копії формату v2 (з полями `snake_case`) відновлюються, вони автоматично перетворюються на v3
 
 ## Обмеження
 

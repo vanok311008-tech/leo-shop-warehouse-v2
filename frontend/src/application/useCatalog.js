@@ -1,8 +1,13 @@
 import { computed, reactive, ref } from 'vue';
 import { apiFetch } from '../infrastructure/api.js';
+import { withAssetUrls } from '../infrastructure/assets.js';
+import { debounce } from './debounce.js';
+import { latestOnly } from './latestOnly.js';
+import { notifyFailure } from './notifyFailure.js';
 
 const categories = ref([]);
 const products = ref([]);
+const stockProducts = ref([]);
 const selectedCategory = ref('');
 const selectedBadge = ref('');
 const searchQuery = ref('');
@@ -10,31 +15,50 @@ const activeImageIdx = reactive({});
 const lowStockThreshold = ref(10);
 
 const lowStockProducts = computed(() =>
-  products.value.filter((p) => Number(p.stock) <= Number(lowStockThreshold.value))
+  stockProducts.value.filter((p) => Number(p.stock) <= Number(lowStockThreshold.value))
 );
 
-async function fetchConfig() {
-  const res = await apiFetch('/config');
-  if (res.ok) {
-    const data = await res.json();
+async function load(path, fallback, apply) {
+  const res = await apiFetch(path);
+  if (!res.ok) return notifyFailure(res, fallback);
+  apply(await res.json());
+}
+
+const fetchConfig = () =>
+  load('/config', 'Не вдалося завантажити налаштування', (data) => {
     lowStockThreshold.value = Number(data.lowStockThreshold ?? 10);
+  });
+
+const fetchCategories = () =>
+  load('/categories', 'Не вдалося завантажити категорії', (data) => {
+    categories.value = data;
+  });
+
+const PRODUCTS_FAILURE = 'Не вдалося завантажити товари';
+
+const catalogRequest = latestOnly(
+  () => {
+    const params = new URLSearchParams();
+    if (selectedCategory.value) params.set('category', selectedCategory.value);
+    if (selectedBadge.value) params.set('badge', selectedBadge.value);
+    if (searchQuery.value.trim()) params.set('q', searchQuery.value.trim());
+    return apiFetch(`/products?${params}`);
+  },
+  async (res) => {
+    if (!res.ok) return notifyFailure(res, PRODUCTS_FAILURE);
+    products.value = withAssetUrls(await res.json());
   }
-}
+);
 
-async function fetchCategories() {
-  const res = await apiFetch('/categories');
-  categories.value = await res.json();
-}
+const fetchProducts = catalogRequest.run;
+const searchProducts = debounce(fetchProducts);
 
-async function fetchProducts() {
-  const params = new URLSearchParams();
-  if (selectedCategory.value) params.set('category', selectedCategory.value);
-  if (selectedBadge.value) params.set('badge', selectedBadge.value);
-  if (searchQuery.value.trim()) params.set('q', searchQuery.value.trim());
+const fetchStock = () =>
+  load('/products', PRODUCTS_FAILURE, (data) => {
+    stockProducts.value = withAssetUrls(data);
+  });
 
-  const res = await apiFetch(`/products?${params}`);
-  products.value = await res.json();
-}
+const refreshProducts = () => Promise.all([fetchProducts(), fetchStock()]);
 
 function selectCategory(id) {
   selectedCategory.value = id;
@@ -56,6 +80,8 @@ function resetFilters() {
 export const useCatalog = () => ({
   categories,
   products,
+  stockProducts,
+  catalogLoading: catalogRequest.loading,
   selectedCategory,
   selectedBadge,
   searchQuery,
@@ -65,6 +91,8 @@ export const useCatalog = () => ({
   fetchConfig,
   fetchCategories,
   fetchProducts,
+  searchProducts,
+  refreshProducts,
   selectCategory,
   selectBadge,
   resetFilters,

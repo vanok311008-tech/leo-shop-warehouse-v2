@@ -14,4 +14,10 @@ export const STATUS_LABELS = {
   cancelled: 'Скасоване',
 };
 
+export const STATUS_ACTIONS = {
+  processing: 'В обробку',
+  shipped: 'Відвантажити',
+  completed: 'Завершити',
+};
+
 export const invoiceTypeLabel = (type) => (type === 'incoming' ? 'Прихідна (+)' : 'Видаткова (-)');

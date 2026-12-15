@@ -1,12 +1,16 @@
 import { ref } from 'vue';
 
-const toastMsg = ref('');
+const toast = ref(null);
+let lastId = 0;
 
-function notify(msg) {
-  toastMsg.value = msg;
-  setTimeout(() => {
-    if (toastMsg.value === msg) toastMsg.value = '';
-  }, 3200);
+function notify(message, type = 'success') {
+  toast.value = { id: ++lastId, message, type };
 }
 
-export const useToast = () => ({ toastMsg, notify });
+const notifyError = (message) => notify(message, 'error');
+
+function dismiss(id) {
+  if (toast.value?.id === id) toast.value = null;
+}
+
+export const useToast = () => ({ toast, notify, notifyError, dismiss });

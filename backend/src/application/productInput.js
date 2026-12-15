@@ -1,13 +1,21 @@
+import { LIMITS, tooLong } from './limits.js';
 import { MAX_INT, toNumber, isPrice } from './numbers.js';
 
 const BADGES = ['none', 'hit', 'sale', 'new'];
+
+const LENGTH_CHECKS = [
+  ['sku', LIMITS.sku, 'Артикул'],
+  ['barcode', LIMITS.barcode, 'Штрих-код'],
+  ['name', LIMITS.productName, 'Назва'],
+  ['categoryId', LIMITS.categoryId, 'Ідентифікатор категорії'],
+];
 
 const isEmpty = (value) => value === undefined || value === null || value === '';
 
 export function parseProductInput(body) {
   const { sku, barcode, name, categoryId, badge = 'none', price, oldPrice, stock } = body || {};
 
-  if (!sku || !barcode || !name || !categoryId || isEmpty(price)) return { error: 'Missing required product fields' };
+  if (!sku || !barcode || !name || !categoryId || isEmpty(price)) return { error: "Заповніть обов'язкові поля товару" };
 
   const data = {
     sku: String(sku).trim(),
@@ -20,11 +28,14 @@ export function parseProductInput(body) {
     stock: isEmpty(stock) ? 0 : toNumber(stock),
   };
 
-  if (!BADGES.includes(data.badge)) return { error: 'Unknown badge' };
-  if (!isPrice(data.price)) return { error: 'Price must be a non-negative number' };
-  if (data.oldPrice !== null && !isPrice(data.oldPrice)) return { error: 'Old price must be a non-negative number' };
+  const lengthError = LENGTH_CHECKS.find(([field, limit]) => tooLong(data[field], limit));
+  if (lengthError) return { error: `${lengthError[2]} перевищує ${lengthError[1]} символів` };
+
+  if (!BADGES.includes(data.badge)) return { error: 'Невідома маркетингова мітка' };
+  if (!isPrice(data.price)) return { error: "Ціна має бути невід'ємним числом" };
+  if (data.oldPrice !== null && !isPrice(data.oldPrice)) return { error: "Стара ціна має бути невід'ємним числом" };
   if (!Number.isInteger(data.stock) || data.stock < 0 || data.stock > MAX_INT) {
-    return { error: 'Stock must be a non-negative integer' };
+    return { error: "Залишок має бути невід'ємним цілим числом" };
   }
 
   return { data };

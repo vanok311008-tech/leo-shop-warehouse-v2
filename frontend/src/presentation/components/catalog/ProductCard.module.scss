@@ -58,15 +58,26 @@
   margin-bottom: 8px;
   overflow-x: auto;
 
-  img {
-    width: 34px;
-    height: 34px;
-    border-radius: 5px;
-    object-fit: cover;
-    border: 2px solid transparent;
-    cursor: pointer;
+}
 
-    &.active { border-color: $leo-orange; }
+.thumb {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 5px;
+  border: 2px solid transparent;
+  overflow: hidden;
+  background: transparent;
+  cursor: pointer;
+
+  &.active { border-color: $leo-orange; }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
 }
 
@@ -123,4 +134,17 @@
 
 .add {
   width: 100%;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qty {
+  font-size: 14px;
+  font-weight: 700;
+  color: $leo-green-dark;
 }

@@ -37,3 +37,25 @@
     font-weight: 600;
   }
 }
+
+@media (max-width: 900px) {
+  .sidebar { padding: 12px; }
+
+  .title {
+    margin-bottom: 6px;
+
+    &.spaced { margin-top: 10px; }
+  }
+
+  .group {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+  }
+
+  .item {
+    width: auto;
+    flex-shrink: 0;
+    margin-bottom: 0;
+  }
+}

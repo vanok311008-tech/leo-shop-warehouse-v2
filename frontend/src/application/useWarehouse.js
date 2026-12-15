@@ -1,5 +1,6 @@
 import { reactive, ref, watch } from 'vue';
 import { apiFetch } from '../infrastructure/api.js';
+import { singleFlight } from './singleFlight.js';
 import { loadAllData } from './useAppData.js';
 import { useCatalog } from './useCatalog.js';
 import { useToast } from './useToast.js';
@@ -23,7 +24,7 @@ const incomingForm = reactive({
   price: '',
 });
 
-const { categories, products, fetchProducts } = useCatalog();
+const { categories, stockProducts, refreshProducts } = useCatalog();
 
 watch(
   categories,
@@ -33,34 +34,38 @@ watch(
   { immediate: true }
 );
 
-watch(products, (list) => {
-  if (list.length && !uploadTargetProductId.value) {
-    uploadTargetProductId.value = list[0].id;
-    incomingForm.productId = list[0].id;
-  }
-});
+const keepSelected = (list, id) => (list.some((p) => p.id === id) ? id : list[0]?.id || '');
+
+watch(
+  stockProducts,
+  (list) => {
+    uploadTargetProductId.value = keepSelected(list, uploadTargetProductId.value);
+    incomingForm.productId = keepSelected(list, incomingForm.productId);
+  },
+  { immediate: true }
+);
 
 async function createProduct() {
-  const { notify } = useToast();
+  const { notify, notifyError } = useToast();
   const res = await apiFetch('/products', { method: 'POST', body: newProduct });
   const data = await res.json();
   if (!res.ok) {
-    notify(data.error || 'Не вдалося додати товар');
+    notifyError(data.error || 'Не вдалося додати товар');
     return;
   }
   uploadTargetProductId.value = data.id;
   Object.assign(newProduct, { sku: '', barcode: '', name: '', price: '', oldPrice: '', stock: 10 });
-  await fetchProducts();
+  await refreshProducts();
   notify(`Товар "${data.name}" додано на склад!`);
 }
 
-function pickFiles(event) {
-  selectedFiles.value = Array.from(event.target.files || []);
+function pickFiles(files) {
+  selectedFiles.value = Array.from(files || []).filter((file) => file.type.startsWith('image/'));
 }
 
 async function uploadPhotos() {
   if (!uploadTargetProductId.value || !selectedFiles.value.length) return;
-  const { notify } = useToast();
+  const { notify, notifyError } = useToast();
   const body = new FormData();
   for (const file of selectedFiles.value) {
     body.append('photos', file);
@@ -68,17 +73,20 @@ async function uploadPhotos() {
   const res = await apiFetch(`/products/${uploadTargetProductId.value}/images`, { method: 'POST', body });
   const data = await res.json();
   if (!res.ok) {
-    notify(data.error || 'Помилка завантаження фото');
+    notifyError(data.error || 'Помилка завантаження фото');
     return;
   }
   selectedFiles.value = [];
-  await fetchProducts();
+  await refreshProducts();
   notify(`Завантажено ${data.uploaded.length} фото до товару!`);
 }
 
 async function submitIncoming() {
-  if (!incomingForm.productId || !incomingForm.qty || !incomingForm.price) return;
-  const { notify } = useToast();
+  const { notify, notifyError } = useToast();
+  if (!incomingForm.productId || !incomingForm.qty || !incomingForm.price) {
+    notifyError('Оберіть товар і вкажіть кількість та ціну');
+    return;
+  }
   const res = await apiFetch('/invoices', {
     method: 'POST',
     body: {
@@ -95,7 +103,7 @@ async function submitIncoming() {
   });
   const data = await res.json();
   if (!res.ok) {
-    notify(data.error || 'Помилка прихідної накладної');
+    notifyError(data.error || 'Помилка прихідної накладної');
     return;
   }
   incomingForm.price = '';
@@ -103,13 +111,20 @@ async function submitIncoming() {
   notify(`Прихід ${data.id} проведено, залишки оновлено!`);
 }
 
+const creation = singleFlight(createProduct);
+const upload = singleFlight(uploadPhotos);
+const incoming = singleFlight(submitIncoming);
+
 export const useWarehouse = () => ({
   newProduct,
   uploadTargetProductId,
   selectedFiles,
   incomingForm,
-  createProduct,
+  createProduct: creation.run,
+  productPending: creation.pending,
   pickFiles,
-  uploadPhotos,
-  submitIncoming,
+  uploadPhotos: upload.run,
+  uploadPending: upload.pending,
+  submitIncoming: incoming.run,
+  incomingPending: incoming.pending,
 });

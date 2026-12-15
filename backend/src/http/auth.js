@@ -13,7 +13,7 @@ export function createAuth(jwtSecret) {
 
   async function requireAuth(c, next) {
     const user = getOptionalUser(c);
-    if (!user) return c.json({ error: 'Authentication required' }, 401);
+    if (!user) return c.json({ error: 'Потрібно увійти в систему' }, 401);
     c.set('user', user);
     await next();
   }
@@ -23,7 +23,7 @@ export function createAuth(jwtSecret) {
     async (c, next) => {
       const user = c.get('user');
       if (!user || !roles.includes(user.role)) {
-        return c.json({ error: 'Forbidden for current role' }, 403);
+        return c.json({ error: 'Недостатньо прав для цієї дії' }, 403);
       }
       await next();
     };

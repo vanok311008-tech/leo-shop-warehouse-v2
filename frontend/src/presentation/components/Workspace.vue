@@ -2,7 +2,7 @@
 import { useSession } from '../../application/useSession.js';
 import AlertBanners from './AlertBanners.vue';
 import AppTopbar from './AppTopbar.vue';
-import ToastMessage from './ToastMessage.vue';
+import ConfirmDialog from './ConfirmDialog.vue';
 import AdminTab from './admin/AdminTab.vue';
 import CartTab from './cart/CartTab.vue';
 import CatalogTab from './catalog/CatalogTab.vue';
@@ -29,6 +29,6 @@ const tabs = {
       <AlertBanners />
       <component :is="tabs[activeTab]" />
     </main>
-    <ToastMessage />
+    <ConfirmDialog />
   </div>
 </template>

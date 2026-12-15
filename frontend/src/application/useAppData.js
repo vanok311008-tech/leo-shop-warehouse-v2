@@ -6,8 +6,8 @@ import { usePartnerDiscounts } from './usePartnerDiscounts.js';
 import { useSession } from './useSession.js';
 
 export async function loadAllData() {
-  const { fetchConfig, fetchCategories, fetchProducts } = useCatalog();
-  await Promise.all([fetchConfig(), fetchCategories(), fetchProducts(), useInvoices().fetchInvoices()]);
+  const { fetchConfig, fetchCategories, refreshProducts } = useCatalog();
+  await Promise.all([fetchConfig(), fetchCategories(), refreshProducts(), useInvoices().fetchInvoices()]);
 
   const { currentUser, isAdmin } = useSession();
   if (!currentUser.value) return;

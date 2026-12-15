@@ -1,0 +1,47 @@
+@use '../../../styles/variables' as *;
+
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px;
+  margin-bottom: 12px;
+  border: 1px dashed $leo-muted;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 13px;
+  color: $leo-muted;
+  cursor: pointer;
+
+  &:hover,
+  &.dragging,
+  &:focus-within {
+    border-color: $leo-green;
+    color: $leo-green-dark;
+  }
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  list-style: none;
+
+  img {
+    display: block;
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid $leo-border;
+  }
+}

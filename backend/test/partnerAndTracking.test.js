@@ -24,16 +24,16 @@ describe('order tracking', () => {
     id: 'INV-1',
     type: 'outgoing',
     status: 'new',
-    user_id: null,
+    userId: null,
     counterparty: 'Ivan, +380000000000',
-    created_at: new Date(0),
+    createdAt: new Date(0),
     total: 100,
     items: [{ productId: 1, productName: 'Lamp', sku: 'A1', qty: 1, price: 100 }],
   };
 
   test('covers guest outgoing invoices only', () => {
     expect(isGuestOrder(invoice)).toBeTrue();
-    expect(isGuestOrder({ ...invoice, user_id: 3 })).toBeFalse();
+    expect(isGuestOrder({ ...invoice, userId: 3 })).toBeFalse();
     expect(isGuestOrder({ ...invoice, type: 'incoming' })).toBeFalse();
   });
 

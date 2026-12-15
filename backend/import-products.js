@@ -1,143 +1,18 @@
 import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { disconnect } from './src/infrastructure/prisma.js';
-import { listProductSkus, applyCatalogImport } from './src/infrastructure/repositories/catalog.js';
+import { countProducts, applyCatalogImport } from './src/infrastructure/repositories/catalog.js';
+import { createCatalogFiles } from './src/infrastructure/storage/catalogFiles.js';
+import { UPLOAD_DIR } from './src/infrastructure/storage/paths.js';
+import { CATEGORY_PREFIX, DEMO_CATEGORY_IDS } from './src/application/catalogImport/config.js';
+import { parseCatalogRows } from './src/application/catalogImport/csv.js';
+import { toEntry } from './src/application/catalogImport/mapping.js';
+import { selectProducts } from './src/application/catalogImport/selection.js';
 
 const CATALOG_DIR = process.env.CATALOG_DIR || path.join(import.meta.dirname, '..', 'products');
 const CSV_FILE = path.join(CATALOG_DIR, 'products.csv');
-const IMAGES_DIR = path.join(import.meta.dirname, 'uploads', 'catalog');
-const IN_STOCK_QTY = 25;
-const CATALOG_SIZE = 100;
-const CATEGORY_PREFIX = 'cat-';
-const DEMO_SKUS = ['2052523', 'BL19T6', '34452445'];
-const DEMO_CATEGORY_IDS = ['blackout', 'appliances', 'new-year', 'garden', 'kitchen', 'toys'];
-
-function parseCsv(text) {
-  const records = [];
-  let record = [];
-  let field = '';
-  let quoted = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    if (quoted) {
-      if (char !== '"') field += char;
-      else if (text[i + 1] === '"') field += text[++i];
-      else quoted = false;
-    } else if (char === '"') {
-      quoted = true;
-    } else if (char === ',') {
-      record.push(field);
-      field = '';
-    } else if (char === '\n') {
-      record.push(field);
-      records.push(record);
-      record = [];
-      field = '';
-    } else if (char !== '\r') {
-      field += char;
-    }
-  }
-  if (field || record.length) records.push([...record, field]);
-
-  const [header, ...rows] = records;
-  return rows.map((row) => Object.fromEntries(header.map((name, i) => [name, (row[i] || '').trim()])));
-}
-
-function toCategory(productType) {
-  const name = (productType.split('>')[0].trim() || 'Інше').slice(0, 120);
-  const id = `${CATEGORY_PREFIX}${crypto.createHash('sha1').update(name).digest('hex').slice(0, 12)}`;
-  return { id, name };
-}
-
-function localImage(row) {
-  const fileName = path.basename(row.local_image || '');
-  const source = path.join(CATALOG_DIR, 'images', fileName);
-  return fileName && fs.existsSync(source) ? { fileName, source } : null;
-}
-
-// Color and size variants share item_group_id; some other repeats share only a title or a photo
-function duplicateKeys(row) {
-  const image = localImage(row);
-  const title = row.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-  return [
-    `title:${title}`,
-    row.item_group_id && `group:${row.item_group_id}`,
-    image && `photo:${crypto.createHash('md5').update(fs.readFileSync(image.source)).digest('hex')}`,
-  ].filter(Boolean);
-}
-
-function selectProducts(rows) {
-  const preferred = [...rows].sort(
-    (a, b) =>
-      (b.availability === 'in stock') - (a.availability === 'in stock') ||
-      a.id.includes('/') - b.id.includes('/'),
-  );
-
-  const seen = new Set();
-  const byCategory = new Map();
-  for (const row of preferred) {
-    const keys = duplicateKeys(row);
-    const isDuplicate = keys.some((key) => seen.has(key));
-    keys.forEach((key) => seen.add(key));
-    if (isDuplicate) continue;
-
-    const { id } = toCategory(row.product_type);
-    if (!byCategory.has(id)) byCategory.set(id, []);
-    byCategory.get(id).push(row);
-  }
-
-  const queues = [...byCategory.values()];
-  const selected = [];
-  while (selected.length < CATALOG_SIZE && queues.some((queue) => queue.length)) {
-    for (const queue of queues) {
-      if (queue.length && selected.length < CATALOG_SIZE) selected.push(queue.shift());
-    }
-  }
-  return selected;
-}
-
-function storeImage(row) {
-  const image = localImage(row);
-  if (!image) return row.image_link;
-  const { fileName, source } = image;
-
-  const target = path.join(IMAGES_DIR, fileName);
-  if (!fs.existsSync(target)) fs.copyFileSync(source, target);
-  return `/uploads/catalog/${encodeURIComponent(fileName)}`;
-}
-
-function toPrices(row) {
-  const regular = Number.parseFloat(row.price);
-  const sale = Number.parseFloat(row.sale_price);
-  const price = Number.isFinite(sale) ? sale : regular;
-  return { price, oldPrice: regular > price ? regular : null };
-}
-
-function toEntry(row) {
-  const category = toCategory(row.product_type);
-  const { price, oldPrice } = toPrices(row);
-  const extraUrls = row.additional_image_links
-    .split(';')
-    .map((url) => url.trim())
-    .filter(Boolean);
-
-  return {
-    category,
-    product: {
-      sku: row.id,
-      barcode: row.id,
-      name: row.title.slice(0, 255),
-      categoryId: category.id,
-      price,
-      oldPrice,
-      stock: row.availability === 'in stock' ? IN_STOCK_QTY : 0,
-    },
-    imageUrls: [storeImage(row), ...extraUrls].filter((url) => url && url.length <= 500),
-  };
-}
+const IMAGES_DIR = path.join(UPLOAD_DIR, 'catalog');
 
 async function run() {
   if (!fs.existsSync(CSV_FILE)) {
@@ -145,25 +20,22 @@ async function run() {
     return;
   }
 
-  const rows = parseCsv(fs.readFileSync(CSV_FILE, 'utf8').replace(/^﻿/, '')).filter(
-    (row) => row.id && row.title && Number.isFinite(toPrices(row).price),
-  );
-  const selected = selectProducts(rows);
-  const selectedSkus = new Set(selected.map((row) => row.id));
-  const obsoleteSkus = rows.map((row) => row.id).filter((sku) => !selectedSkus.has(sku));
-  fs.mkdirSync(IMAGES_DIR, { recursive: true });
-
   try {
-    const knownSkus = new Set((await listProductSkus()).map((sku) => sku.toLowerCase()));
-    const missing = selected.filter((row) => !knownSkus.has(row.id.toLowerCase()));
+    if ((await countProducts()) > 0) {
+      console.log('Catalog import skipped: products already exist');
+      return;
+    }
+
+    const files = createCatalogFiles({ catalogDir: CATALOG_DIR, imagesDir: IMAGES_DIR });
+    const rows = parseCatalogRows(fs.readFileSync(CSV_FILE, 'utf8'));
+    const selected = selectProducts(rows, { photoHash: files.photoHash });
 
     await applyCatalogImport({
-      entries: missing.map(toEntry),
-      obsoleteSkus: [...DEMO_SKUS, ...obsoleteSkus],
+      entries: selected.map((row) => toEntry(row, files.storedImageUrl(row))),
       removableCategoryIds: DEMO_CATEGORY_IDS,
       generatedCategoryPrefix: CATEGORY_PREFIX,
     });
-    console.log(`Catalog import: ${missing.length} added, ${selected.length - missing.length} already present`);
+    console.log(`Catalog import: ${selected.length} products added`);
   } finally {
     await disconnect();
   }

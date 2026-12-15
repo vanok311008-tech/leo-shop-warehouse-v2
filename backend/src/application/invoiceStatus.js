@@ -19,7 +19,7 @@ async function revertStock(store, { type, items }) {
     if (type === 'outgoing') {
       await store.increaseStock(productId, qty);
     } else if (!(await store.reserveStock(productId, qty))) {
-      throw new StatusError(`Insufficient stock to cancel: ${productName}`);
+      throw new StatusError(`Недостатньо залишку для скасування: ${productName}`);
     }
   }
 }
@@ -27,12 +27,12 @@ async function revertStock(store, { type, items }) {
 export async function changeInvoiceStatus(inTransaction, { id, status }) {
   return inTransaction(async (store) => {
     const invoice = await store.findInvoice(id);
-    if (!invoice) throw new StatusError('Invoice not found', 404);
+    if (!invoice) throw new StatusError('Накладну не знайдено', 404);
     if (!nextStatuses(invoice.type, invoice.status).includes(status)) {
-      throw new StatusError(`Cannot change status from ${invoice.status} to ${status}`);
+      throw new StatusError('Така зміна статусу накладної неможлива');
     }
     if (!(await store.moveStatus(id, invoice.status, status))) {
-      throw new StatusError('Invoice status was already changed', 409);
+      throw new StatusError('Статус накладної вже змінено', 409);
     }
     if (status === 'cancelled') await revertStock(store, invoice);
 

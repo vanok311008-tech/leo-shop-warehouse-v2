@@ -19,6 +19,14 @@ export async function searchProducts({ q, category, badge }) {
   return products.map(toProductDto);
 }
 
+export async function findProductById(id) {
+  const product = await getPrisma().product.findUnique({
+    where: { id },
+    include: { category: true, images: { orderBy: IMAGE_ORDER } },
+  });
+  return product && toProductDto(product);
+}
+
 export async function createProduct(data, mainImageUrl) {
   const product = await getPrisma().product.create({
     data: { ...data, images: { create: { url: mainImageUrl, isMain: true } } },

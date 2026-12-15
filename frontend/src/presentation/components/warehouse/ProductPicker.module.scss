@@ -1,0 +1,60 @@
+@use '../../../styles/variables' as *;
+
+.anchor {
+  position: relative;
+}
+
+input.input {
+  padding-right: 36px;
+}
+
+.trigger {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  padding: 4px;
+  border: none;
+  background: transparent;
+  color: $leo-muted;
+  cursor: pointer;
+}
+
+.content {
+  width: var(--reka-combobox-trigger-width);
+  background: $leo-card;
+  border: 1px solid $leo-border;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  z-index: 60;
+}
+
+.viewport {
+  max-height: 260px;
+  padding: 4px;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+
+  &[data-highlighted] { background: $leo-bg; }
+  &[data-state='checked'] { font-weight: 700; }
+}
+
+.note {
+  color: $leo-muted;
+  white-space: nowrap;
+}
+
+.empty {
+  padding: 10px;
+  font-size: 13px;
+  color: $leo-muted;
+}

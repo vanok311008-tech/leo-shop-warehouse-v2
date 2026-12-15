@@ -4,12 +4,12 @@ const isPercent = (value) => Number.isInteger(value) && value >= 1 && value <= 9
 
 export function parsePartnerDiscounts(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return { error: 'partnerDiscounts must be an object' };
+    return { error: 'Некоректний список партнерських знижок' };
   }
 
   const entries = Object.entries(input).map(([categoryId, percent]) => [categoryId, toNumber(percent)]);
   if (!entries.every(([, percent]) => isPercent(percent))) {
-    return { error: 'Discount must be an integer from 1 to 99' };
+    return { error: 'Знижка має бути цілим числом від 1 до 99' };
   }
 
   return { data: Object.fromEntries(entries) };

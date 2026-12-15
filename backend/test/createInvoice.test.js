@@ -54,6 +54,24 @@ describe('createInvoice', () => {
     expect(incoming.status).toBe('completed');
   });
 
+  test('sums money in whole kopecks and stores it as decimal strings', async () => {
+    const { state, inTransaction } = fakeStore({ stock: 100 });
+    const priceFor = () => 0.1;
+    const invoice = await createInvoice(inTransaction, order({ priceFor, items: [{ productId: 1, qty: 3 }] }));
+
+    expect(invoice.total).toBe(0.3);
+    expect(state.saved[0]).toMatchObject({ total: '0.30', items: [{ productId: 1, qty: 3, price: '0.10' }] });
+  });
+
+  test('rejects a total that does not fit the column', async () => {
+    const { state, inTransaction } = fakeStore({ stock: 2147483647 });
+    const priceFor = () => 99999999.99;
+    const big = order({ priceFor, items: [{ productId: 1, qty: 2147483647 }] });
+
+    await expect(createInvoice(inTransaction, big)).rejects.toThrow('Сума накладної перевищує допустиму');
+    expect(state.stock).toBe(2147483647);
+  });
+
   test('rejects an order larger than the stock', async () => {
     const { inTransaction } = fakeStore({ stock: 2 });
     await expect(createInvoice(inTransaction, order())).rejects.toThrow(InvoiceError);
@@ -62,7 +80,7 @@ describe('createInvoice', () => {
   test('requires a purchase price for incoming invoices', async () => {
     const { inTransaction } = fakeStore();
     await expect(createInvoice(inTransaction, order({ type: 'incoming' }))).rejects.toThrow(
-      'Purchase price must be greater than 0'
+      'Закупівельна ціна має бути більшою за 0'
     );
   });
 

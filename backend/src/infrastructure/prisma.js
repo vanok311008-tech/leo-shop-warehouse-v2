@@ -36,8 +36,3 @@ export async function disconnect() {
   client = undefined;
   if (current) await current.$disconnect().catch(() => {});
 }
-
-export async function reconnect(nextConfig) {
-  await disconnect();
-  dbConfig = nextConfig;
-}

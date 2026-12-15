@@ -1,12 +1,9 @@
 import os from 'node:os';
 import { Hono } from 'hono';
 import { parsePartnerDiscounts } from '../../application/partnerPricing.js';
-import { getDbConfig, reconnect } from '../../infrastructure/prisma.js';
-import { seedDatabase } from '../../infrastructure/seed.js';
-import { listCategories } from '../../infrastructure/repositories/categories.js';
-import { listUsers } from '../../infrastructure/repositories/users.js';
 
-export function adminRoutes({ auth, settings }) {
+export function adminRoutes({ auth, repos }) {
+  const { settings, categories, users, health } = repos;
   const adminOnly = [auth.requireAuth, auth.requireRole('admin')];
   const router = new Hono();
 
@@ -18,7 +15,6 @@ export function adminRoutes({ auth, settings }) {
   router.get('/admin/system', ...adminOnly, async (c) => {
     const totalMem = os.totalmem();
     const freeMem = os.freemem();
-    const dbConfig = getDbConfig();
     return c.json({
       platform: os.platform(),
       nodeVersion: process.version,
@@ -27,7 +23,7 @@ export function adminRoutes({ auth, settings }) {
       memoryUsedMB: Math.round((totalMem - freeMem) / 1024 / 1024),
       memoryTotalMB: Math.round(totalMem / 1024 / 1024),
       lowStockThreshold: (await settings.getSettings()).lowStockThreshold,
-      dbConfig: { ...dbConfig, password: dbConfig.password ? '***' : '(empty)' },
+      dbConfig: health.describeDatabase(),
     });
   });
 
@@ -40,7 +36,7 @@ export function adminRoutes({ auth, settings }) {
     if (body.lowStockThreshold !== undefined) {
       const threshold = Number(body.lowStockThreshold);
       if (!Number.isInteger(threshold) || threshold < 0) {
-        return c.json({ error: 'lowStockThreshold must be a non-negative integer' }, 400);
+        return c.json({ error: "Поріг залишків має бути невід'ємним цілим числом" }, 400);
       }
       patch.lowStockThreshold = threshold;
     }
@@ -49,33 +45,18 @@ export function adminRoutes({ auth, settings }) {
       const { data, error } = parsePartnerDiscounts(body.partnerDiscounts);
       if (error) return c.json({ error }, 400);
 
-      const known = new Set((await listCategories()).map((category) => category.id));
+      const known = new Set((await categories.listCategories()).map((category) => category.id));
       if (!Object.keys(data).every((id) => known.has(id))) {
-        return c.json({ error: 'Category not found' }, 400);
+        return c.json({ error: 'Категорію не знайдено' }, 400);
       }
       patch.partnerDiscounts = data;
     }
 
-    if (!Object.keys(patch).length) return c.json({ error: 'Nothing to update' }, 400);
+    if (!Object.keys(patch).length) return c.json({ error: 'Немає змін для збереження' }, 400);
     return c.json(await settings.updateSettings(patch));
   });
 
-  router.patch('/admin/db-config', ...adminOnly, async (c) => {
-    const body = await c.req.json().catch(() => ({}));
-    const current = getDbConfig();
-    const next = {
-      host: body.host ? String(body.host) : current.host,
-      port: body.port ? Number(body.port) : current.port,
-      user: body.user ? String(body.user) : current.user,
-      password: body.password !== undefined ? String(body.password) : current.password,
-      database: body.database ? String(body.database) : current.database,
-    };
-    await reconnect(next);
-    await seedDatabase();
-    return c.json({ message: 'Database pool updated', dbConfig: { ...next, password: '***' } });
-  });
-
-  router.get('/admin/users', ...adminOnly, async (c) => c.json(await listUsers()));
+  router.get('/admin/users', ...adminOnly, async (c) => c.json(await users.listUsers()));
 
   return router;
 }

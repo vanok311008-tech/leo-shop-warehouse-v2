@@ -5,18 +5,16 @@ import { detectImageExtension, MAX_IMAGE_BYTES, MAX_UPLOAD_BYTES } from '../../a
 import { parseProductInput } from '../../application/productInput.js';
 import { withPartnerPrice } from '../../application/partnerPricing.js';
 import { describeProductError } from '../../infrastructure/errors.js';
-import * as categories from '../../infrastructure/repositories/categories.js';
-import * as products from '../../infrastructure/repositories/products.js';
-import { saveUpload } from '../../infrastructure/storage/uploadFiles.js';
 
 const DEFAULT_IMAGE = 'https://placehold.co/600x600/f4f6f8/82b53f?text=Leo+Shop+Product';
 
 const limitUploadSize = bodyLimit({
   maxSize: MAX_UPLOAD_BYTES,
-  onError: (c) => c.json({ error: 'Upload is larger than 25 MB' }, 413),
+  onError: (c) => c.json({ error: 'Загальний розмір фото перевищує 25 МБ' }, 413),
 });
 
-export function catalogRoutes({ auth, settings }) {
+export function catalogRoutes({ auth, repos, files }) {
+  const { products, categories, settings } = repos;
   const { getOptionalUser, requireAuth, requireRole } = auth;
   const staffOnly = [requireAuth, requireRole('storekeeper', 'admin')];
   const router = new Hono();
@@ -42,9 +40,7 @@ export function catalogRoutes({ auth, settings }) {
 
     try {
       const id = await products.createProduct(data, DEFAULT_IMAGE);
-      const { sku, barcode, name } = data;
-
-      return c.json({ id, sku, barcode, name, images: [DEFAULT_IMAGE] }, 201);
+      return c.json(await products.findProductById(id), 201);
     } catch (err) {
       console.error('Product create error:', err.message);
       return c.json({ error: describeProductError(err) }, 400);
@@ -54,30 +50,30 @@ export function catalogRoutes({ auth, settings }) {
   router.post('/products/:id/images', ...staffOnly, limitUploadSize, async (c) => {
     const productId = Number(c.req.param('id'));
     if (!isProductId(productId) || !(await products.productExists(productId))) {
-      return c.json({ error: 'Product not found' }, 404);
+      return c.json({ error: 'Товар не знайдено' }, 404);
     }
 
     const formData = await c.req.formData().catch(() => null);
-    if (!formData) return c.json({ error: 'Invalid multipart form data' }, 400);
+    if (!formData) return c.json({ error: 'Не вдалося прочитати надіслані файли' }, 400);
 
     const files = formData.getAll('photos').filter((f) => typeof f === 'object' && typeof f.arrayBuffer === 'function');
-    if (!files.length) return c.json({ error: 'No photos uploaded (field name: photos)' }, 400);
+    if (!files.length) return c.json({ error: 'Не вибрано жодного фото' }, 400);
 
     if (files.some((file) => file.size > MAX_IMAGE_BYTES)) {
-      return c.json({ error: 'Each photo must be at most 5 MB' }, 413);
+      return c.json({ error: 'Кожне фото має бути не більшим за 5 МБ' }, 413);
     }
 
     const photos = [];
     for (const file of files) {
       const buffer = Buffer.from(await file.arrayBuffer());
       const ext = detectImageExtension(buffer);
-      if (!ext) return c.json({ error: 'Only JPEG, PNG, WEBP and GIF images are allowed' }, 400);
+      if (!ext) return c.json({ error: 'Дозволені лише зображення JPEG, PNG, WEBP та GIF' }, 400);
       photos.push({ buffer, ext });
     }
 
     const savedUrls = [];
     for (const photo of photos) {
-      const url = saveUpload(photo);
+      const url = files.saveUpload(photo);
       await products.addProductImage(productId, url);
       savedUrls.push(url);
     }

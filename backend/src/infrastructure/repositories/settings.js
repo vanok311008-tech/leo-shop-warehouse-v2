@@ -37,7 +37,3 @@ export async function updateSettings({ lowStockThreshold, partnerDiscounts }) {
   });
   return getSettings();
 }
-
-export async function hasStoredSettings() {
-  return (await getPrisma().warehouseSettings.count()) > 0;
-}

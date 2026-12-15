@@ -4,13 +4,15 @@ import { useRestoreBackup } from '../../../application/useRestoreBackup.js';
 import ui from '../../../styles/controls.module.scss';
 import styles from './BackupsSection.module.scss';
 
-const { backups, createBackup, downloadBackup } = useAdmin();
+const { backups, createBackup, backupPending, downloadBackup } = useAdmin();
 const { restoreBackup } = useRestoreBackup();
 </script>
 
 <template>
   <div :class="styles.section">
-    <button :class="[ui.btn, ui.green]" @click="createBackup">Створити резервну копію БД</button>
+    <button :class="[ui.btn, ui.green]" :disabled="backupPending" @click="createBackup">
+      Створити резервну копію БД
+    </button>
     <div v-if="backups.length" :class="styles.list">
       <strong>Останні бекапи:</strong>
       <ul :class="styles.items">

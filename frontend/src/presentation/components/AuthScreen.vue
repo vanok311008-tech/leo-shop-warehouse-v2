@@ -3,7 +3,7 @@ import { useAuth } from '../../application/useAuth.js';
 import ui from '../../styles/controls.module.scss';
 import styles from './AuthScreen.module.scss';
 
-const { loginForm, loginError, fillPreset, login, enterAsGuest } = useAuth();
+const { loginForm, loginError, loginAs, login, loginPending, enterAsGuest } = useAuth();
 
 const presets = [
   { title: 'Комірник', email: 'sklad@leoshop.ua' },
@@ -33,7 +33,7 @@ const presets = [
 
       <div :class="styles.right">
         <h2 :class="styles.heading">Вхід у систему</h2>
-        <p :class="styles.hint">Оберіть роль для швидкого тесту або увійдіть як гість:</p>
+        <p :class="styles.hint">Демо-вхід одним натисканням, без введення пароля:</p>
 
         <div :class="styles.presets">
           <button
@@ -41,30 +41,32 @@ const presets = [
             :key="preset.email"
             type="button"
             :class="styles.preset"
-            @click="fillPreset(preset.email)"
+            :disabled="loginPending"
+            @click="loginAs(preset.email)"
           >
             <strong>{{ preset.title }}</strong>
             <span>{{ preset.email }}</span>
           </button>
           <button type="button" :class="styles.preset" @click="enterAsGuest">
             <strong>Увійти як Гість</strong>
-            <span>Без пароля →</span>
+            <span>Перегляд і замовлення</span>
           </button>
         </div>
 
         <form @submit.prevent="login">
           <div :class="ui.formGroup">
-            <label>Email співробітника або партнера</label>
-            <input v-model="loginForm.email" type="email" :class="ui.input" required />
+            <label for="login-email">Email співробітника або партнера</label>
+            <input id="login-email" v-model="loginForm.email" type="email" autocomplete="username" :class="ui.input" required />
           </div>
           <div :class="ui.formGroup">
-            <label>Пароль</label>
-            <input v-model="loginForm.password" type="password" :class="ui.input" required />
+            <label for="login-password">Пароль</label>
+            <input id="login-password" v-model="loginForm.password" type="password" autocomplete="current-password" :class="ui.input" required />
           </div>
           <p v-if="loginError" :class="styles.error">{{ loginError }}</p>
           <div :class="styles.actions">
-            <button type="submit" :class="[ui.btn, ui.green, styles.submit]">Увійти в кабінет</button>
-            <button type="button" :class="[ui.btn, ui.outline]" @click="enterAsGuest">Режим гостя</button>
+            <button type="submit" :class="[ui.btn, ui.green, styles.submit]" :disabled="loginPending">
+              Увійти в кабінет
+            </button>
           </div>
         </form>
       </div>

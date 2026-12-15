@@ -1,11 +1,10 @@
 import { getPrisma } from '../prisma.js';
 
-export async function listProductSkus() {
-  const products = await getPrisma().product.findMany({ select: { sku: true } });
-  return products.map((product) => product.sku);
+export async function countProducts() {
+  return getPrisma().product.count();
 }
 
-export async function applyCatalogImport({ entries, obsoleteSkus, removableCategoryIds, generatedCategoryPrefix }) {
+export async function applyCatalogImport({ entries, removableCategoryIds, generatedCategoryPrefix }) {
   await getPrisma().$transaction(
     async (tx) => {
       await tx.category.createMany({ data: entries.map((entry) => entry.category), skipDuplicates: true });
@@ -15,7 +14,6 @@ export async function applyCatalogImport({ entries, obsoleteSkus, removableCateg
         await tx.product.create({ data: { ...product, images: { create: images } } });
       }
 
-      await tx.product.deleteMany({ where: { sku: { in: obsoleteSkus }, invoiceItems: { none: {} } } });
       await tx.category.deleteMany({
         where: {
           OR: [{ id: { in: removableCategoryIds } }, { id: { startsWith: generatedCategoryPrefix } }],

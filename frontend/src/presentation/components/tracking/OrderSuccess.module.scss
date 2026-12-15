@@ -1,0 +1,38 @@
+@use '../../../styles/variables' as *;
+
+.success {
+  display: flex;
+  gap: 14px;
+  padding: 16px;
+  margin-bottom: 18px;
+  background: #eef7e6;
+  border-radius: 10px;
+}
+
+.icon {
+  flex-shrink: 0;
+  color: $leo-green-dark;
+}
+
+.title {
+  font-weight: 700;
+}
+
+.hint {
+  font-size: 13px;
+  color: $leo-muted;
+  margin-bottom: 8px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.number {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

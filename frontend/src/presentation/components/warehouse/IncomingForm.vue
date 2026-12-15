@@ -2,9 +2,10 @@
 import { useCatalog } from '../../../application/useCatalog.js';
 import { useWarehouse } from '../../../application/useWarehouse.js';
 import ui from '../../../styles/controls.module.scss';
+import ProductPicker from './ProductPicker.vue';
 
-const { products } = useCatalog();
-const { incomingForm, submitIncoming } = useWarehouse();
+const { stockProducts } = useCatalog();
+const { incomingForm, submitIncoming, incomingPending } = useWarehouse();
 </script>
 
 <template>
@@ -12,26 +13,35 @@ const { incomingForm, submitIncoming } = useWarehouse();
     <div :class="ui.panelTitle">Оформити прихідну накладну (поставка)</div>
     <form @submit.prevent="submitIncoming">
       <div :class="ui.formGroup">
-        <label>Постачальник</label>
-        <input v-model="incomingForm.counterparty" :class="ui.input" required />
+        <label for="incoming-supplier">Постачальник</label>
+        <input id="incoming-supplier" v-model="incomingForm.counterparty" :class="ui.input" required />
       </div>
       <div :class="ui.formGroup">
-        <label>Товар</label>
-        <select v-model="incomingForm.productId" :class="ui.select">
-          <option v-for="p in products" :key="p.id" :value="p.id">
-            [{{ p.sku }}] {{ p.name }} (зараз: {{ p.stock }} шт.)
-          </option>
-        </select>
+        <label for="incoming-product">Товар</label>
+        <ProductPicker
+          id="incoming-product"
+          v-model="incomingForm.productId"
+          :products="stockProducts"
+          :describe="(p) => `зараз: ${p.stock} шт.`"
+        />
       </div>
       <div :class="ui.formGroup">
-        <label>Кількість одиниць у поставці</label>
-        <input v-model.number="incomingForm.qty" type="number" min="1" :class="ui.input" required />
+        <label for="incoming-qty">Кількість одиниць у поставці</label>
+        <input id="incoming-qty" v-model.number="incomingForm.qty" type="number" min="1" :class="ui.input" required />
       </div>
       <div :class="ui.formGroup">
-        <label>Закупівельна ціна (грн)</label>
-        <input v-model="incomingForm.price" type="number" step="0.01" min="0.01" :class="ui.input" required />
+        <label for="incoming-price">Закупівельна ціна (грн)</label>
+        <input
+          id="incoming-price"
+          v-model="incomingForm.price"
+          type="number"
+          step="0.01"
+          min="0.01"
+          :class="ui.input"
+          required
+        />
       </div>
-      <button type="submit" :class="[ui.btn, ui.green]">Провести прихід на склад</button>
+      <button type="submit" :class="[ui.btn, ui.green]" :disabled="incomingPending">Провести прихід на склад</button>
     </form>
   </div>
 </template>

@@ -19,6 +19,21 @@ describe('product input', () => {
   );
 });
 
+describe('product text limits', () => {
+  test.each([
+    [{ sku: 'x'.repeat(61) }, 'Артикул перевищує 60 символів'],
+    [{ barcode: 'x'.repeat(61) }, 'Штрих-код перевищує 60 символів'],
+    [{ name: 'x'.repeat(256) }, 'Назва перевищує 255 символів'],
+    [{ categoryId: 'x'.repeat(61) }, 'Ідентифікатор категорії перевищує 60 символів'],
+  ])('rejects %o', (patch, message) => {
+    expect(parseProductInput({ ...product, ...patch }).error).toBe(message);
+  });
+
+  test('accepts values exactly at the limit', () => {
+    expect(parseProductInput({ ...product, name: 'x'.repeat(255) }).error).toBeUndefined();
+  });
+});
+
 describe('product images', () => {
   test('detects the type by signature', () => {
     expect(detectImageExtension(Buffer.from([0xff, 0xd8, 0xff, 0]))).toBe('.jpg');

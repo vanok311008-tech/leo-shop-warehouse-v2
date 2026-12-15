@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from 'vue';
 import { apiFetch } from '../infrastructure/api.js';
+import { notifyFailure } from './notifyFailure.js';
 import { useCatalog } from './useCatalog.js';
 import { useToast } from './useToast.js';
 
@@ -17,18 +18,19 @@ const discountList = computed(() =>
 
 async function fetchDiscounts() {
   const res = await apiFetch('/admin/warehouse-config');
-  if (res.ok) discounts.value = (await res.json()).partnerDiscounts;
+  if (!res.ok) return notifyFailure(res, 'Не вдалося завантажити знижки');
+  discounts.value = (await res.json()).partnerDiscounts;
 }
 
 async function save(nextDiscounts, message) {
-  const { notify } = useToast();
+  const { notify, notifyError } = useToast();
   const res = await apiFetch('/admin/warehouse-config', {
     method: 'PATCH',
     body: { partnerDiscounts: nextDiscounts },
   });
   const data = await res.json();
   if (!res.ok) {
-    notify(data.error || 'Помилка збереження знижки');
+    notifyError(data.error || 'Помилка збереження знижки');
     return;
   }
   discounts.value = data.partnerDiscounts;

@@ -1,0 +1,32 @@
+info:
+  name: Upload Backup
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: http://localhost:4000/api/admin/backups/upload
+  headers:
+    - name: Authorization
+      value: Bearer {{adminToken}}
+  body:
+    type: json
+    data: |-
+      {
+        "version": 3,
+        "users": [],
+        "categories": [],
+        "products": [],
+        "images": [],
+        "invoices": [],
+        "items": [],
+        "messages": []
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

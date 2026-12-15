@@ -1,6 +1,11 @@
 import { ref } from 'vue';
+import { STATUS_LABELS } from '../domain/labels.js';
 import { apiFetch } from '../infrastructure/api.js';
+import { debounce } from './debounce.js';
+import { latestOnly } from './latestOnly.js';
+import { notifyFailure } from './notifyFailure.js';
 import { useCatalog } from './useCatalog.js';
+import { useConfirm } from './useConfirm.js';
 import { onSessionEnd, useSession } from './useSession.js';
 import { useToast } from './useToast.js';
 
@@ -14,48 +19,61 @@ onSessionEnd(() => {
   selectedInvoice.value = null;
 });
 
-async function fetchInvoices() {
-  const { currentUser, logout } = useSession();
-  if (!currentUser.value) {
-    invoices.value = [];
-    return;
-  }
+const invoicesRequest = latestOnly(
+  () => {
+    if (!useSession().currentUser.value) return null;
+    const params = new URLSearchParams();
+    if (typeFilter.value) params.set('type', typeFilter.value);
+    if (searchQuery.value.trim()) params.set('q', searchQuery.value.trim());
+    return apiFetch(`/invoices?${params}`);
+  },
+  async (res) => {
+    if (!res) {
+      invoices.value = [];
+      return;
+    }
+    if (res.status === 401) {
+      useSession().logout();
+      return;
+    }
+    if (!res.ok) await notifyFailure(res, 'Не вдалося завантажити накладні');
+    invoices.value = res.ok ? await res.json() : [];
 
-  const params = new URLSearchParams();
-  if (typeFilter.value) params.set('type', typeFilter.value);
-  if (searchQuery.value.trim()) params.set('q', searchQuery.value.trim());
-
-  const res = await apiFetch(`/invoices?${params}`);
-  if (res.status === 401) {
-    logout();
-    return;
-  }
-  invoices.value = res.ok ? await res.json() : [];
-  if (selectedInvoice.value) {
-    const updated = invoices.value.find((i) => i.id === selectedInvoice.value.id);
+    const updated = invoices.value.find((i) => i.id === selectedInvoice.value?.id);
     if (updated) selectedInvoice.value = updated;
   }
-}
+);
+
+const fetchInvoices = invoicesRequest.run;
+const searchInvoices = debounce(fetchInvoices);
 
 async function updateStatus(id, status) {
   const res = await apiFetch(`/invoices/${id}/status`, { method: 'PATCH', body: { status } });
   const data = await res.json();
-  await Promise.all([fetchInvoices(), useCatalog().fetchProducts()]);
-  useToast().notify(res.ok ? `Статус накладної ${id} змінено на ${status}` : data.error || 'Помилка зміни статусу');
+  await Promise.all([fetchInvoices(), useCatalog().refreshProducts()]);
+
+  const { notify, notifyError } = useToast();
+  if (res.ok) notify(`Статус накладної ${id} змінено на "${STATUS_LABELS[status]}"`);
+  else notifyError(data.error || 'Помилка зміни статусу');
 }
 
-function cancelInvoice(id) {
-  if (window.confirm(`Скасувати накладну ${id}? Цю дію не можна відмінити`)) {
-    updateStatus(id, 'cancelled');
-  }
+async function cancelInvoice(id) {
+  const confirmed = await useConfirm().confirm({
+    title: `Скасувати накладну ${id}?`,
+    message: 'Залишки на складі буде повернуто. Цю дію не можна відмінити',
+    actionLabel: 'Скасувати накладну',
+  });
+  if (confirmed) await updateStatus(id, 'cancelled');
 }
 
 export const useInvoices = () => ({
   invoices,
+  invoicesLoading: invoicesRequest.loading,
   typeFilter,
   searchQuery,
   selectedInvoice,
   fetchInvoices,
+  searchInvoices,
   updateStatus,
   cancelInvoice,
 });

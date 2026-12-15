@@ -1,11 +1,12 @@
 <script setup>
 import { useCart } from '../../../application/useCart.js';
 import { useSession } from '../../../application/useSession.js';
+import { MIN_CONTACT_LENGTH } from '../../../domain/cart.js';
 import ui from '../../../styles/controls.module.scss';
 import styles from './CartTab.module.scss';
 
 const { currentUser } = useSession();
-const { cart, guestName, cartTotal, clampQty, removeFromCart, submitOrder } = useCart();
+const { cart, guestName, cartTotal, clampQty, removeFromCart, submitOrder, orderPending } = useCart();
 </script>
 
 <template>
@@ -18,8 +19,9 @@ const { cart, guestName, cartTotal, clampQty, removeFromCart, submitOrder } = us
       Кошик порожній. Перейдіть у каталог, щоб обрати товари зі складу.
     </div>
 
-    <div v-else>
-      <table :class="[ui.table, styles.items]">
+    <form v-else @submit.prevent="submitOrder">
+      <div :class="[ui.tableWrap, styles.items]">
+      <table :class="ui.table">
         <thead>
           <tr>
             <th>Артикул (SKU)</th>
@@ -42,28 +44,41 @@ const { cart, guestName, cartTotal, clampQty, removeFromCart, submitOrder } = us
                 min="1"
                 :max="item.max"
                 :class="[ui.input, styles.qty]"
+                :aria-label="`Кількість: ${item.name}`"
                 @change="clampQty(item)"
               />
             </td>
             <td><strong>{{ (item.price * item.qty).toFixed(2) }} грн</strong></td>
             <td>
-              <button :class="[ui.btn, ui.danger, ui.sm]" @click="removeFromCart(item.productId)">Видалити</button>
+              <button type="button" :class="[ui.btn, ui.danger, ui.sm]" @click="removeFromCart(item.productId)">
+                Видалити
+              </button>
             </td>
           </tr>
         </tbody>
       </table>
+      </div>
 
       <div v-if="!currentUser" :class="[ui.formGroup, styles.guest]">
-        <label>ПІБ покупця або телефон для резерву</label>
-        <input v-model="guestName" :class="ui.input" placeholder="Наприклад: Коваленко Іван, +380..." />
+        <label for="guest-contact">ПІБ покупця або телефон для резерву</label>
+        <input
+          id="guest-contact"
+          v-model="guestName"
+          :class="ui.input"
+          :minlength="MIN_CONTACT_LENGTH"
+          placeholder="Наприклад: Коваленко Іван, +380..."
+          required
+        />
       </div>
 
       <div :class="styles.summary">
         <div :class="styles.total">
           Разом до сплати: <strong>{{ cartTotal.toFixed(2) }} грн</strong>
         </div>
-        <button :class="[ui.btn, ui.orange]" @click="submitOrder">Підтвердити замовлення та списати зі складу</button>
+        <button type="submit" :class="[ui.btn, ui.orange]" :disabled="orderPending">
+          Підтвердити замовлення та списати зі складу
+        </button>
       </div>
-    </div>
+    </form>
   </div>
 </template>

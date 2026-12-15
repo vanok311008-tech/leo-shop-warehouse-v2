@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { serveStatic } from '@hono/node-server/serve-static';
 import { createAuth } from './auth.js';
+import { createRateLimit } from './rateLimit.js';
 import { authRoutes } from './routes/auth.js';
 import { catalogRoutes } from './routes/catalog.js';
 import { invoiceRoutes } from './routes/invoices.js';
@@ -9,20 +9,18 @@ import { orderRoutes } from './routes/orders.js';
 import { messageRoutes } from './routes/messages.js';
 import { adminRoutes } from './routes/admin.js';
 import { backupRoutes } from './routes/backups.js';
+import { healthRoutes } from './routes/health.js';
+import { uploadRoutes } from './routes/uploads.js';
 
-export function createApp({ jwtSecret, settings }) {
+export function createApp({ jwtSecret, frontendOrigin, repos, files, now }) {
   const app = new Hono();
-  const context = { auth: createAuth(jwtSecret), settings };
+  const context = { auth: createAuth(jwtSecret), repos, files, rateLimit: createRateLimit({ now }) };
 
-  app.use('*', cors());
-  app.use('/uploads/*', async (c, next) => {
-    if (!/\.(jpe?g|png|webp|gif)$/i.test(c.req.path)) return c.notFound();
-    c.header('X-Content-Type-Options', 'nosniff');
-    await next();
-  });
-  app.use('/uploads/*', serveStatic({ root: './uploads', rewriteRequestPath: (p) => p.replace(/^\/uploads/, '') }));
+  app.use('*', cors({ origin: frontendOrigin || '*' }));
+  app.route('/', uploadRoutes(context));
 
   for (const routes of [
+    healthRoutes,
     authRoutes,
     catalogRoutes,
     invoiceRoutes,

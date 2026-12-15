@@ -1,9 +1,9 @@
-export const isGuestOrder = (invoice) => invoice.type === 'outgoing' && invoice.user_id === null;
+export const isGuestOrder = (invoice) => invoice.type === 'outgoing' && invoice.userId === null;
 
-export const toTrackedOrder = ({ id, status, created_at, total, items }) => ({
+export const toTrackedOrder = ({ id, status, createdAt, total, items }) => ({
   id,
   status,
-  createdAt: created_at,
+  createdAt,
   total,
   items: items.map(({ productName, qty, price }) => ({ productName, qty, price })),
 });

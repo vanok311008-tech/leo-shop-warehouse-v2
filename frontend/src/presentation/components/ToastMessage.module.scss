@@ -1,12 +1,40 @@
-.toast {
+@use '../../styles/variables' as *;
+
+.viewport {
   position: fixed;
   bottom: 20px;
   right: 20px;
-  background: #22252a;
+  left: auto;
+  max-width: min(420px, calc(100vw - 40px));
+  list-style: none;
+  z-index: 1100;
+  outline: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: $leo-text;
   color: #fff;
-  padding: 12px 18px;
+  padding: 12px 14px 12px 18px;
   border-radius: 10px;
+  border-left: 4px solid $leo-green;
   font-size: 14px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-  z-index: 999;
+
+  &.error { border-left-color: $leo-red; }
+}
+
+.close {
+  display: inline-flex;
+  padding: 3px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.7;
+
+  &:hover { opacity: 1; }
 }

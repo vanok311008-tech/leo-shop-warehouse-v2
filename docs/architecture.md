@@ -25,5 +25,5 @@
 4. **Warehouse Administrator:**
    - Monitor server system resources (RAM, uptime, CPU load);
    - View system users and send notifications to storekeepers;
-   - Create database backups;
+   - Create database backups (data and photos), upload and restore them;
    - Manage storage configuration and low-stock thresholds.

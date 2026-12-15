@@ -3,6 +3,21 @@ div.message {
   padding: 12px 16px;
   background: #fff9f2;
   border-color: #ffd5a8;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.close {
+  display: inline-flex;
+  padding: 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover { background: #ffe9d1; }
 }
 
 div.lowStock {

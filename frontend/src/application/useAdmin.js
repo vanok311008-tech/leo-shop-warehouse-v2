@@ -1,6 +1,8 @@
 import { ref, watch } from 'vue';
 import { apiFetch } from '../infrastructure/api.js';
 import { downloadBlob } from '../infrastructure/download.js';
+import { notifyFailure } from './notifyFailure.js';
+import { singleFlight } from './singleFlight.js';
 import { useCatalog } from './useCatalog.js';
 import { useToast } from './useToast.js';
 
@@ -23,17 +25,20 @@ async function fetchAdminData() {
   if (sysRes.ok) systemStats.value = await sysRes.json();
   if (usrRes.ok) users.value = await usrRes.json();
   if (bkpRes.ok) backups.value = await bkpRes.json();
+
+  const failed = [sysRes, usrRes, bkpRes].find((res) => !res.ok);
+  if (failed) await notifyFailure(failed, 'Не вдалося завантажити дані адміністрування');
 }
 
 async function saveThreshold() {
-  const { notify } = useToast();
+  const { notify, notifyError } = useToast();
   const res = await apiFetch('/admin/warehouse-config', {
     method: 'PATCH',
     body: { lowStockThreshold: Number(thresholdInput.value) },
   });
   const data = await res.json();
   if (!res.ok) {
-    notify(data.error || 'Помилка збереження порогу');
+    notifyError(data.error || 'Помилка збереження порогу');
     return;
   }
   lowStockThreshold.value = Number(data.lowStockThreshold);
@@ -43,20 +48,18 @@ async function saveThreshold() {
 
 async function createBackup() {
   const res = await apiFetch('/admin/backups', { method: 'POST' });
-  if (res.ok) {
-    await fetchAdminData();
-    useToast().notify('Резервну копію бази даних створено');
-  }
+  if (!res.ok) return notifyFailure(res, 'Не вдалося створити резервну копію');
+  await fetchAdminData();
+  useToast().notify('Резервну копію бази даних створено');
 }
 
 async function downloadBackup(fileName) {
   const res = await apiFetch(`/admin/backups/${encodeURIComponent(fileName)}`);
-  if (!res.ok) {
-    useToast().notify('Не вдалося завантажити бекап');
-    return;
-  }
+  if (!res.ok) return notifyFailure(res, 'Не вдалося завантажити бекап');
   downloadBlob(await res.blob(), fileName);
 }
+
+const backup = singleFlight(createBackup);
 
 export const useAdmin = () => ({
   systemStats,
@@ -65,6 +68,7 @@ export const useAdmin = () => ({
   thresholdInput,
   fetchAdminData,
   saveThreshold,
-  createBackup,
+  createBackup: backup.run,
+  backupPending: backup.pending,
   downloadBackup,
 });
