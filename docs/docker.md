@@ -24,6 +24,8 @@ docker compose down
 
 `docker compose down -v` видаляє також базу даних, фото та бекапи
 
+Сервіс `migrate` одноразовий: стан `Exited (0)` означає, що він успішно завершився. Контейнери сервісів, яких уже немає в `compose.yaml` (наприклад старий `nginx`), прибирає `docker compose up --build -d --remove-orphans`
+
 ## Що відбувається під час старту
 
 1. Піднімається MySQL 8.4. На новому томі `db-data` скрипт `docker/db-init.sql` дає користувачу `leo` права на бази `leo_*`, зокрема на shadow-базу для `migrate dev`
@@ -57,7 +59,7 @@ docker compose exec db mysql -uroot -p -e "GRANT ALL PRIVILEGES ON \`leo\_%\`.* 
 
 - Копія - це каталог `backend/backups/backup-<мітка>/` з `data.json` (права `0600`) і папкою `uploads` із фото. Старі копії у вигляді одного `backup-*.json` також відновлюються, але без фото
 - `data.json` містить bcrypt-хеші паролів, тому файл треба берегти і не передавати стороннім
-- Завантажити копію на сервер можна запитом `POST /api/admin/backups/upload` з вмістом `data.json` у тілі (приклад у `bruno-collection/Untitled Collection/Upload Backup.yml`). Така копія не містить фото
+- Завантажити копію на сервер можна кнопкою "Завантажити копію з комп'ютера" в панелі адміністратора або запитом `POST /api/admin/backups/upload` з вмістом `data.json` у тілі (приклад у `bruno-collection/Untitled Collection/Upload Backup.yml`). Така копія не містить фото
 - Копії формату v2 (з полями `snake_case`) відновлюються, вони автоматично перетворюються на v3
 
 ## Обмеження

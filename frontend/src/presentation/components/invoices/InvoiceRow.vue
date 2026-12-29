@@ -42,7 +42,7 @@ const forwardStatus = computed(() => props.invoice.nextStatuses.find((status) =>
           v-if="invoice.nextStatuses.includes('cancelled')"
           type="button"
           :class="[ui.btn, ui.danger, ui.sm]"
-          @click="cancelInvoice(invoice.id)"
+          @click="cancelInvoice(invoice)"
         >
           Скасувати
         </button>

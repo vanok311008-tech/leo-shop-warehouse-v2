@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { Minus, Plus } from '@lucide/vue';
 import { useCart } from '../../../application/useCart.js';
 import { useCatalog } from '../../../application/useCatalog.js';
+import { useSession } from '../../../application/useSession.js';
 import { BADGE_LABELS } from '../../../domain/labels.js';
 import { salePrice, stockLevel } from '../../../domain/product.js';
 import ui from '../../../styles/controls.module.scss';
@@ -10,7 +11,8 @@ import styles from './ProductCard.module.scss';
 
 const props = defineProps({ product: { type: Object, required: true } });
 
-const { activeImageIdx, lowStockThreshold } = useCatalog();
+const { activeImageIdx, lowStockThreshold, changeBadge } = useCatalog();
+const { isStaff } = useSession();
 const { findInCart, addToCart, changeQty } = useCart();
 
 const inCart = computed(() => findInCart(props.product.id));
@@ -51,6 +53,17 @@ const inCart = computed(() => findInCart(props.product.id));
       </div>
 
       <h3 :class="styles.title">{{ product.name }}</h3>
+
+      <select
+        v-if="isStaff"
+        :value="product.badge"
+        :class="[ui.select, styles.badgeSelect]"
+        :aria-label="`Мітка товару: ${product.name}`"
+        @change="changeBadge(product.id, $event.target.value)"
+      >
+        <option value="none">Без мітки</option>
+        <option v-for="(label, badge) in BADGE_LABELS" :key="badge" :value="badge">{{ label }}</option>
+      </select>
     </div>
 
     <div>

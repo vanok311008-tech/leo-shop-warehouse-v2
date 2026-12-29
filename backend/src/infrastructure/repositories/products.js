@@ -27,11 +27,13 @@ export async function findProductById(id) {
   return product && toProductDto(product);
 }
 
-export async function createProduct(data, mainImageUrl) {
-  const product = await getPrisma().product.create({
-    data: { ...data, images: { create: { url: mainImageUrl, isMain: true } } },
-  });
+export async function createProduct(data) {
+  const product = await getPrisma().product.create({ data });
   return product.id;
+}
+
+export async function updateProductBadge(id, badge) {
+  await getPrisma().product.update({ where: { id }, data: { badge } });
 }
 
 export async function productExists(id) {
@@ -39,7 +41,9 @@ export async function productExists(id) {
 }
 
 export async function addProductImage(productId, url) {
-  await getPrisma().productImage.create({ data: { productId, url } });
+  const { productImage } = getPrisma();
+  const hasMain = (await productImage.count({ where: { productId, isMain: true } })) > 0;
+  await productImage.create({ data: { productId, url, isMain: !hasMain } });
 }
 
 export async function listImageUrls(productId) {

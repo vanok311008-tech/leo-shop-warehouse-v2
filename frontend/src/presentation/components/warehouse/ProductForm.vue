@@ -3,9 +3,10 @@ import { useCatalog } from '../../../application/useCatalog.js';
 import { useWarehouse } from '../../../application/useWarehouse.js';
 import { BADGE_LABELS } from '../../../domain/labels.js';
 import ui from '../../../styles/controls.module.scss';
+import PhotoDropzone from './PhotoDropzone.vue';
 
 const { categories } = useCatalog();
-const { newProduct, createProduct, productPending } = useWarehouse();
+const { newProduct, newProductPhotos, createProduct, productPending } = useWarehouse();
 </script>
 
 <template>
@@ -60,7 +61,9 @@ const { newProduct, createProduct, productPending } = useWarehouse();
         <input id="product-stock" v-model.number="newProduct.stock" type="number" min="0" :class="ui.input" required />
       </div>
 
-      <button type="submit" :class="[ui.btn, ui.green]" :disabled="productPending">Зберегти картку товару</button>
+      <PhotoDropzone v-model="newProductPhotos" />
+
+      <button type="submit":class="[ui.btn, ui.green]" :disabled="productPending">Зберегти картку товару</button>
     </form>
   </div>
 </template>

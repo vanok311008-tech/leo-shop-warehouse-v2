@@ -3,6 +3,8 @@ import { MAX_INT, toNumber, isPrice } from './numbers.js';
 
 const BADGES = ['none', 'hit', 'sale', 'new'];
 
+export const isBadge = (value) => BADGES.includes(value);
+
 const LENGTH_CHECKS = [
   ['sku', LIMITS.sku, 'Артикул'],
   ['barcode', LIMITS.barcode, 'Штрих-код'],
@@ -31,7 +33,7 @@ export function parseProductInput(body) {
   const lengthError = LENGTH_CHECKS.find(([field, limit]) => tooLong(data[field], limit));
   if (lengthError) return { error: `${lengthError[2]} перевищує ${lengthError[1]} символів` };
 
-  if (!BADGES.includes(data.badge)) return { error: 'Невідома маркетингова мітка' };
+  if (!isBadge(data.badge)) return { error: 'Невідома маркетингова мітка' };
   if (!isPrice(data.price)) return { error: "Ціна має бути невід'ємним числом" };
   if (data.oldPrice !== null && !isPrice(data.oldPrice)) return { error: "Стара ціна має бути невід'ємним числом" };
   if (!Number.isInteger(data.stock) || data.stock < 0 || data.stock > MAX_INT) {

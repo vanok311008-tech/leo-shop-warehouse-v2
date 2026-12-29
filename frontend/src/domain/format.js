@@ -1,3 +1,5 @@
+export const formatLoad = (loadAvg) => loadAvg.map((value) => value.toFixed(2)).join(' / ');
+
 export function formatUptime(totalSeconds) {
   const minutes = Math.floor(totalSeconds / 60);
   const hours = Math.floor(minutes / 60);

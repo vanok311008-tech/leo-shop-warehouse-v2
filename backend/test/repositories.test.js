@@ -38,6 +38,7 @@ const backups = await import('../src/infrastructure/repositories/backups.js');
 const catalog = await import('../src/infrastructure/repositories/catalog.js');
 const settings = await import('../src/infrastructure/repositories/settings.js');
 const health = await import('../src/infrastructure/repositories/health.js');
+const products = await import('../src/infrastructure/repositories/products.js');
 const { DuplicateInvoiceIdError } = await import('../src/application/createInvoice.js');
 
 const calls = (name) => log.filter(([called]) => called === name).map(([, args]) => args);
@@ -153,6 +154,17 @@ describe('catalog import', () => {
       OR: [{ id: { in: ['toys'] } }, { id: { startsWith: 'cat-' } }],
       products: { none: {} },
     });
+  });
+});
+
+describe('product photos', () => {
+  test('makes a photo main only when the product has none', async () => {
+    for (const count of [0, 1]) {
+      fakeClient.productImage = table('productImage', { count });
+      await products.addProductImage(5, '/uploads/a.jpg');
+    }
+
+    expect(calls('productImage.create').map((args) => args.data.isMain)).toEqual([true, false]);
   });
 });
 

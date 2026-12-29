@@ -56,10 +56,27 @@ async function createBackup() {
 async function downloadBackup(fileName) {
   const res = await apiFetch(`/admin/backups/${encodeURIComponent(fileName)}`);
   if (!res.ok) return notifyFailure(res, 'Не вдалося завантажити бекап');
-  downloadBlob(await res.blob(), fileName);
+  // The list holds folder names, only copies made by older versions already end with .json
+  downloadBlob(await res.blob(), fileName.replace(/(\.json)?$/, '.json'));
+}
+
+async function uploadBackup(file) {
+  const { notify, notifyError } = useToast();
+  let content;
+  try {
+    content = JSON.parse(await file.text());
+  } catch {
+    notifyError('Файл не є резервною копією у форматі JSON');
+    return;
+  }
+  const res = await apiFetch('/admin/backups/upload', { method: 'POST', body: content });
+  if (!res.ok) return notifyFailure(res, 'Не вдалося завантажити резервну копію');
+  await fetchAdminData();
+  notify('Резервну копію додано до списку');
 }
 
 const backup = singleFlight(createBackup);
+const upload = singleFlight(uploadBackup);
 
 export const useAdmin = () => ({
   systemStats,
@@ -71,4 +88,6 @@ export const useAdmin = () => ({
   createBackup: backup.run,
   backupPending: backup.pending,
   downloadBackup,
+  uploadBackup: upload.run,
+  uploadBackupPending: upload.pending,
 });

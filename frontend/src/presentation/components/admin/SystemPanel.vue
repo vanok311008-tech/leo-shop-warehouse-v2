@@ -1,7 +1,7 @@
 <script setup>
 import { useAdmin } from '../../../application/useAdmin.js';
 import { useCatalog } from '../../../application/useCatalog.js';
-import { formatUptime } from '../../../domain/format.js';
+import { formatLoad, formatUptime }from '../../../domain/format.js';
 import ui from '../../../styles/controls.module.scss';
 import BackupsSection from './BackupsSection.vue';
 import styles from './SystemPanel.module.scss';
@@ -19,6 +19,7 @@ const { systemStats, thresholdInput, fetchAdminData, saveThreshold } = useAdmin(
     <div v-if="systemStats" :class="styles.stats">
       <p><strong>Платформа:</strong> {{ systemStats.platform }} (Node {{ systemStats.nodeVersion }})</p>
       <p><strong>Час безперервної роботи (Uptime):</strong> {{ formatUptime(systemStats.uptimeSeconds) }}</p>
+      <p><strong>Навантаження CPU (1 / 5 / 15 хв):</strong> {{ formatLoad(systemStats.loadAvg) }}</p>
       <p><strong>Використання RAM:</strong> {{ systemStats.memoryUsedMB }} MB / {{ systemStats.memoryTotalMB }} MB</p>
       <p>
         <strong>База даних:</strong> {{ systemStats.dbConfig.database }} @ {{ systemStats.dbConfig.host }}:{{

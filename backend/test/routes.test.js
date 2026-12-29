@@ -244,6 +244,33 @@ describe('products', () => {
     expect((await app.request('/api/products', json(body, tokenFor('partner')))).status).toBe(403);
     expect((await app.request('/api/products', json(body))).status).toBe(401);
   });
+
+  test('lets only staff change the badge to a known one', async () => {
+    const { app, repos } = buildApp();
+    const changed = [];
+    repos.products.updateProductBadge = async (id, badge) => changed.push([id, badge]);
+    const patch = (badge, role) =>
+      app.request('/api/products/1/badge', { ...json({ badge }, tokenFor(role)), method: 'PATCH' });
+
+    expect((await patch('hit', 'storekeeper')).status).toBe(200);
+    expect((await patch('gold', 'admin')).status).toBe(400);
+    expect((await patch('hit', 'partner')).status).toBe(403);
+    expect(changed).toEqual([[1, 'hit']]);
+  });
+
+  test('saves uploaded photos and attaches them to the product', async () => {
+    const { app, repos } = buildApp();
+    const attached = [];
+    repos.products.addProductImage = async (productId, url) => attached.push([productId, url]);
+    const form = new FormData();
+    form.append('photos', new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'lamp.jpg', { type: 'image/jpeg' }));
+
+    const res = await app.request('/api/products/1/images', { method: 'POST', headers: tokenFor('storekeeper'), body: form });
+
+    expect(res.status).toBe(201);
+    expect((await res.json()).uploaded).toEqual(['/uploads/new.jpg']);
+    expect(attached).toEqual([[1, '/uploads/new.jpg']]);
+  });
 });
 
 describe('messages', () => {

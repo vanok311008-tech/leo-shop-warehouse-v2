@@ -1,5 +1,5 @@
 import { ref } from 'vue';
-import { STATUS_LABELS } from '../domain/labels.js';
+import { cancelWarning, STATUS_LABELS } from '../domain/labels.js';
 import { apiFetch } from '../infrastructure/api.js';
 import { debounce } from './debounce.js';
 import { latestOnly } from './latestOnly.js';
@@ -57,10 +57,10 @@ async function updateStatus(id, status) {
   else notifyError(data.error || 'Помилка зміни статусу');
 }
 
-async function cancelInvoice(id) {
+async function cancelInvoice({ id, type }) {
   const confirmed = await useConfirm().confirm({
     title: `Скасувати накладну ${id}?`,
-    message: 'Залишки на складі буде повернуто. Цю дію не можна відмінити',
+    message: `${cancelWarning(type)}. Цю дію не можна відмінити`,
     actionLabel: 'Скасувати накладну',
   });
   if (confirmed) await updateStatus(id, 'cancelled');

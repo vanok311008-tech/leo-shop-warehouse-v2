@@ -17,6 +17,7 @@ const newProduct = reactive({
 });
 const uploadTargetProductId = ref('');
 const selectedFiles = ref([]);
+const newProductPhotos = ref([]);
 const incomingForm = reactive({
   counterparty: 'LLC OptPostach Ukraine',
   productId: '',
@@ -54,25 +55,38 @@ async function createProduct() {
     return;
   }
   uploadTargetProductId.value = data.id;
+  const photos = newProductPhotos.value;
   Object.assign(newProduct, { sku: '', barcode: '', name: '', price: '', oldPrice: '', stock: 10 });
+  newProductPhotos.value = [];
+
+  const failure = photos.length ? await attachNewPhotos(data.id, photos) : null;
   await refreshProducts();
-  notify(`Товар "${data.name}" додано на склад!`);
+  if (failure) notifyError(`Товар "${data.name}" додано, але фото не завантажилися. ${failure}`);
+  else notify(`Товар "${data.name}" додано на склад!`);
 }
 
-function pickFiles(files) {
-  selectedFiles.value = Array.from(files || []).filter((file) => file.type.startsWith('image/'));
+async function sendPhotos(productId, files) {
+  const body = new FormData();
+  for (const file of files) {
+    body.append('photos', file);
+  }
+  const res = await apiFetch(`/products/${productId}/images`, { method: 'POST', body });
+  return { ok: res.ok, data: await res.json() };
+}
+
+// Failed photos move to the upload form, so that a retry does not create the product twice
+async function attachNewPhotos(productId, photos) {
+  const { ok, data } = await sendPhotos(productId, photos);
+  if (ok) return null;
+  selectedFiles.value = photos;
+  return data.error || 'Помилка завантаження фото';
 }
 
 async function uploadPhotos() {
   if (!uploadTargetProductId.value || !selectedFiles.value.length) return;
   const { notify, notifyError } = useToast();
-  const body = new FormData();
-  for (const file of selectedFiles.value) {
-    body.append('photos', file);
-  }
-  const res = await apiFetch(`/products/${uploadTargetProductId.value}/images`, { method: 'POST', body });
-  const data = await res.json();
-  if (!res.ok) {
+  const { ok, data } = await sendPhotos(uploadTargetProductId.value, selectedFiles.value);
+  if (!ok) {
     notifyError(data.error || 'Помилка завантаження фото');
     return;
   }
@@ -119,10 +133,10 @@ export const useWarehouse = () => ({
   newProduct,
   uploadTargetProductId,
   selectedFiles,
+  newProductPhotos,
   incomingForm,
   createProduct: creation.run,
   productPending: creation.pending,
-  pickFiles,
   uploadPhotos: upload.run,
   uploadPending: upload.pending,
   submitIncoming: incoming.run,

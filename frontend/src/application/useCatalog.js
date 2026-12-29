@@ -4,6 +4,7 @@ import { withAssetUrls } from '../infrastructure/assets.js';
 import { debounce } from './debounce.js';
 import { latestOnly } from './latestOnly.js';
 import { notifyFailure } from './notifyFailure.js';
+import { useToast } from './useToast.js';
 
 const categories = ref([]);
 const products = ref([]);
@@ -60,6 +61,13 @@ const fetchStock = () =>
 
 const refreshProducts = () => Promise.all([fetchProducts(), fetchStock()]);
 
+async function changeBadge(productId, badge) {
+  const res = await apiFetch(`/products/${productId}/badge`, { method: 'PATCH', body: { badge } });
+  if (res.ok) useToast().notify('Мітку товару змінено');
+  else await notifyFailure(res, 'Не вдалося змінити мітку');
+  await refreshProducts();
+}
+
 function selectCategory(id) {
   selectedCategory.value = id;
   fetchProducts();
@@ -96,4 +104,5 @@ export const useCatalog = () => ({
   selectCategory,
   selectBadge,
   resetFilters,
+  changeBadge,
 });

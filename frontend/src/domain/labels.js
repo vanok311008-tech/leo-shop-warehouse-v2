@@ -20,4 +20,7 @@ export const STATUS_ACTIONS = {
   completed: 'Завершити',
 };
 
+export const cancelWarning = (type) =>
+  type === 'incoming' ? 'Оприбуткований товар буде списано зі складу' : 'Залишки на складі буде повернуто';
+
 export const invoiceTypeLabel = (type) => (type === 'incoming' ? 'Прихідна (+)' : 'Видаткова (-)');
