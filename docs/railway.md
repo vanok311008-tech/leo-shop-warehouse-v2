@@ -28,6 +28,7 @@
 | `STORAGE_DIR` | `/data` |
 
 - **Volume**: підключіть один том до backend з точкою монтування `/data`. Фото лежать у `/data/uploads`, резервні копії в `/data/backups`. Без тому вони зникають при кожному деплої
+- **Права на том**: Railway монтує його від `root`, тому `ENTRYPOINT` образу передає `STORAGE_DIR` користувачу `node` і запускає застосунок уже від нього. Змінна `RAILWAY_RUN_UID` не потрібна
 - **Pre-deploy command**: `prisma migrate deploy && node import-products.js`. Імпорт заливає каталог лише в порожню базу, повторні деплої його пропускають. У образ потрапляє тільки `products/products.csv`, тож фото товарів беруться за посиланнями з CSV
 - **Healthcheck path**: `/api/health`
 - Порт задає Railway через `PORT`, застосунок його читає

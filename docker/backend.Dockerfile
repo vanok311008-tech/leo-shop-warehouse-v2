@@ -1,6 +1,6 @@
 FROM node:22-alpine AS base
 COPY --from=oven/bun:1-alpine /usr/local/bin/bun /usr/local/bin/bun
-RUN apk add --no-cache openssl
+RUN apk add --no-cache openssl su-exec
 
 FROM base AS deps
 WORKDIR /build
@@ -24,6 +24,7 @@ COPY products/products.csv /app/products/products.csv
 
 RUN mkdir -p uploads backups && chown node:node uploads backups
 
-USER node
+# Volumes are mounted as root: hand STORAGE_DIR over to node, then drop privileges
+ENTRYPOINT ["sh", "-c", "if [ -n \"$STORAGE_DIR\" ]; then mkdir -p \"$STORAGE_DIR/uploads\" \"$STORAGE_DIR/backups\" && chown -R node:node \"$STORAGE_DIR\" || exit 1; fi; exec su-exec node \"$@\"", "--"]
 EXPOSE 4000
 CMD ["node", "server.js"]
